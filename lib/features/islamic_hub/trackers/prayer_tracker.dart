@@ -1,18 +1,16 @@
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:wellbeing_and_islamic_app/core/streak_tracker.dart';
 import 'package:wellbeing_and_islamic_app/features/islamic_hub/domain/prayer.dart';
 
 /// State manager for the Daily Prayer (Namaz) Tracker.
 ///
-/// Persistence model (SharedPreferences):
-///   - `prayer_day_YYYY-MM-DD` : a 5 character string of "0"/"1" flags in the
-///     fixed order Fajr, Dhuhr, Asr, Maghrib, Isha.
-///   - `prayer_last_active_day` : the last date string the user interacted with.
-///
-/// Because every calendar day is stored under its own date-keyed entry, a new
-/// day automatically starts with all prayers unchecked (reset on new day).
+/// Uses a generic StreakTracker for streak logic while maintaining
+/// prayer-specific storage for individual prayer completion states.
 class PrayerTracker extends ChangeNotifier {
-  PrayerTracker();
+  PrayerTracker() : _streakTracker = StreakTracker(habitId: 'prayer_tracker');
+
+  final StreakTracker _streakTracker;
 
   static const String _dayKeyPrefix = 'prayer_day_';
   static const String _lastActiveDayKey = 'prayer_last_active_day';
@@ -20,106 +18,93 @@ class PrayerTracker extends ChangeNotifier {
   /// Order of the flags inside the persisted day string.
   static const List<Prayer> _orderedPrayers = Prayer.values;
 
-  Map<Prayer, bool> _todayPrayers = {};
-  int _streak = 0;
-  int _completedToday = 0;
+  /// Current completion state for the [activeDate]'s prayers.
+  Map<Prayer, bool> _activeDatePrayers = {};
+
+  /// The date whose prayers and streak are currently loaded.
+  DateTime? _activeDate;
+
   bool _initialized = false;
 
-  /// Current completion state for each of today's prayers.
-  Map<Prayer, bool> get todayPrayers =>
-      Map<Prayer, bool>.unmodifiable(_todayPrayers);
+  /// Current completion state for the active date's prayers.
+  Map<Prayer, bool> get activeDatePrayers =>
+      Map<Prayer, bool>.unmodifiable(_activeDatePrayers);
 
-  /// Active streak: consecutive days (ending today) with all 5 prayers done.
-  int get streak => _streak;
+  /// Active streak: consecutive days (ending at activeDate) with all 5 prayers done.
+  /// Resets to 0 immediately when any prayer is missed.
+  int get streak => _streakTracker.currentStreak;
 
-  /// Number of prayers completed so far today.
-  int get completedToday => _completedToday;
+  /// Whether the streak is in warning state (previous day incomplete).
+  /// User must complete all prayers today to avoid streak reset.
+  bool get hasWarning => _streakTracker.isInWarning;
+
+  /// Number of prayers completed so far on the active date.
+  int get completedOnActiveDate => _completedToday;
 
   /// Total number of prayers tracked per day (5).
   int get totalPrayers => _orderedPrayers.length;
 
-  /// True when every prayer for today is checked.
-  bool get allCompletedToday => _completedToday == totalPrayers;
+  /// True when every prayer for the active date is checked.
+  bool get allCompletedOnActiveDate => _completedToday == totalPrayers;
 
-  /// Whether [load] has finished at least once.
+  int get _completedToday => _activeDatePrayers.values.where((v) => v).length;
+
+  /// Whether [loadForDate] has finished at least once.
   bool get isInitialized => _initialized;
 
-  /// Loads today's state (auto-resets for a new calendar day) and the streak.
-  Future<void> load() async {
+  /// Loads the state for [date] (auto-resets for that calendar day) and its streak.
+  Future<void> loadForDate(DateTime date) async {
     final prefs = await SharedPreferences.getInstance();
-    final today = _formatDate(DateTime.now());
+    final dateKey = _formatDate(date);
 
-    _todayPrayers = _decodeDay(prefs.getString('$_dayKeyPrefix$today'));
-    _completedToday = _countCompleted(_todayPrayers);
-    _streak = await _computeStreak(prefs, DateTime.now());
+    _activeDatePrayers = _decodeDay(prefs.getString('$_dayKeyPrefix$dateKey'));
+    _activeDate = date;
+
+    // Update streak tracker based on whether all prayers were completed today
+    final todayComplete = _activeDatePrayers.values.every((v) => v);
+    await _streakTracker.setCompleted(date, todayComplete);
+
     _initialized = true;
     notifyListeners();
   }
 
-  /// Toggles a single prayer for today and persists the change.
+  /// Toggles a single prayer for the active date and persists the change.
   Future<void> togglePrayer(Prayer prayer) async {
     if (!_initialized) {
-      await load();
+      await loadForDate(DateTime.now());
     }
 
     final prefs = await SharedPreferences.getInstance();
     final today = _formatDate(DateTime.now());
 
-    // Defensive: if the day rolled over between load() and this call, refresh.
+    // Defensive: if the day rolled over between load and this call, refresh.
     final storedToday = prefs.getString('$_dayKeyPrefix$today');
-    if (storedToday != _encodeDay(_todayPrayers) &&
+    if (storedToday != _encodeDay(_activeDatePrayers) &&
         _formatDate(DateTime.now()) != today) {
-      _todayPrayers = _decodeDay(storedToday);
+      _activeDatePrayers = _decodeDay(storedToday);
     }
 
-    _todayPrayers[prayer] = !(_todayPrayers[prayer] ?? false);
-    _completedToday = _countCompleted(_todayPrayers);
+    _activeDatePrayers[prayer] = !(_activeDatePrayers[prayer] ?? false);
 
-    await prefs.setString('$_dayKeyPrefix$today', _encodeDay(_todayPrayers));
-    await prefs.setString(_lastActiveDayKey, today);
+    await prefs.setString(
+        '$_dayKeyPrefix${_formatDate(_activeDate ?? DateTime.now())}',
+        _encodeDay(_activeDatePrayers));
+    await prefs.setString(_lastActiveDayKey, _formatDate(DateTime.now()));
 
-    _streak = await _computeStreak(prefs, DateTime.now());
+    // Update streak tracker based on whether all prayers are completed today
+    final todayComplete = _activeDatePrayers.values.every((v) => v);
+    await _streakTracker.setCompleted(
+        _activeDate ?? DateTime.now(), todayComplete);
+
     notifyListeners();
   }
 
-  // ---------------------------------------------------------------------------
-  // Streak calculation
-  // ---------------------------------------------------------------------------
-
-  /// Walks backward from [today].
-  /// - Today counts toward the streak only if it is fully complete (otherwise
-  ///   an in-progress day does not break the streak, it just isn't counted).
-  /// - Every earlier day must be fully complete; the first incomplete day
-  ///   breaks the streak.
-  Future<int> _computeStreak(
-    SharedPreferences prefs,
-    DateTime today,
-  ) async {
-    int count = 0;
-    DateTime cursor = today;
-
-    final todayComplete =
-        _decodeDay(prefs.getString('$_dayKeyPrefix${_formatDate(cursor)}'))
-            .values
-            .every((v) => v);
-    if (todayComplete) {
-      count++;
-      cursor = cursor.subtract(const Duration(days: 1));
-    }
-
-    // Guard against infinite loops from corrupted storage / clock changes.
-    const int maxLookback = 3650;
-    while (count < maxLookback) {
-      final complete =
-          _decodeDay(prefs.getString('$_dayKeyPrefix${_formatDate(cursor)}'))
-              .values
-              .every((v) => v);
-      if (!complete) break;
-      count++;
-      cursor = cursor.subtract(const Duration(days: 1));
-    }
-
-    return count;
+  /// Formats a [DateTime] as yyyy-MM-dd string.
+  String _formatDate(DateTime date) {
+    final y = date.year.toString().padLeft(4, '0');
+    final m = date.month.toString().padLeft(2, '0');
+    final d = date.day.toString().padLeft(2, '0');
+    return '$y-$m-$d';
   }
 
   // ---------------------------------------------------------------------------
@@ -141,16 +126,5 @@ class PrayerTracker extends ChangeNotifier {
       buffer.write((day[prayer] ?? false) ? '1' : '0');
     }
     return buffer.toString();
-  }
-
-  int _countCompleted(Map<Prayer, bool> day) {
-    return day.values.where((v) => v).length;
-  }
-
-  String _formatDate(DateTime date) {
-    final y = date.year.toString().padLeft(4, '0');
-    final m = date.month.toString().padLeft(2, '0');
-    final d = date.day.toString().padLeft(2, '0');
-    return '$y-$m-$d';
   }
 }
