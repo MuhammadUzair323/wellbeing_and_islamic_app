@@ -44,6 +44,16 @@ class _HomeDashboardState extends State<HomeDashboard> {
   int _currentIndex = 0;
 
   @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      context.read<FocusSessionTracker>().initialize();
+      // PrayerTracker doesn't seem to have an explicit initialize() in the same way, 
+      // but we should check if it needs one.
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
     final pages = <Widget>[
       const FocusDashboardPage(),

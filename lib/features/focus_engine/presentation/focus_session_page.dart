@@ -7,6 +7,10 @@ import 'widgets/circular_timer.dart';
 import 'widgets/preset_buttons.dart';
 import 'widgets/timer_controls.dart';
 import 'widgets/session_complete_celebration.dart';
+import 'session_history_page.dart';
+import 'focus_goal_settings_widget.dart';
+
+// TODO: Fix duplicate functions (_onStart, _onPause at lines 138,147) and add celebration dialog
 
 /// Focus session page with interactive timer.
 class FocusSessionPage extends StatefulWidget {
@@ -39,7 +43,8 @@ class _FocusSessionPageState extends State<FocusSessionPage>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _customController.text = _customMinutes.toString();
-    _ticker = createTicker(_onTick)..start();
+    // Don't start ticker yet - start it when timer begins
+    _ticker = createTicker(_onTick);
   }
 
   @override
@@ -92,6 +97,28 @@ class _FocusSessionPageState extends State<FocusSessionPage>
     _showCelebration = true;
   }
 
+  void _onStart() {
+    if (_timerState == TimerState.idle || _timerState == TimerState.paused) {
+      setState(() {
+        _timerState = TimerState.running;
+        // Reset timing variables to prevent mid-countdown start
+        _lastElapsed = Duration.zero;
+        _fractionalSecondsAccumulated = 0.0;
+        _remainingSeconds = _totalSeconds;
+      });
+      _ticker.start();
+    }
+  }
+
+  void _onPause() {
+    setState(() {
+      _timerState = TimerState.paused;
+    });
+    _ticker.stop();
+  }
+
+
+
   Future<void> _saveSession() async {
     final tracker = context.read<FocusSessionTracker>();
     final label = _selectedPreset?.label ?? 'Custom $_customMinutes min';
@@ -102,20 +129,6 @@ class _FocusSessionPageState extends State<FocusSessionPage>
       label: label,
     );
     await tracker.addSession(session);
-  }
-
-  void _onStart() {
-    setState(() {
-      _timerState = TimerState.running;
-      _lastElapsed = Duration.zero;
-      _fractionalSecondsAccumulated = 0.0;
-    });
-    _ticker.start();
-  }
-
-  void _onPause() {
-    setState(() => _timerState = TimerState.paused);
-    _ticker.stop();
   }
 
   void _onResume() {
@@ -207,6 +220,8 @@ class _FocusSessionPageState extends State<FocusSessionPage>
                   ),
                   const SizedBox(height: 24),
                   _SessionHistoryPreview(),
+                  const SizedBox(height: 24),
+                  const FocusGoalSettingsWidget(),
                 ],
               ),
             ),
@@ -242,7 +257,11 @@ class _SessionHistoryPreview extends StatelessWidget {
                   ),
                 ),
                 TextButton(
-                  onPressed: () {},
+                  onPressed: () => Navigator.of(context).push(
+    MaterialPageRoute(
+      builder: (_) => const SessionHistoryPage(),
+    ),
+  ),
                   child: const Text('View All'),
                 ),
               ],
@@ -265,6 +284,7 @@ class _SessionHistoryPreview extends StatelessWidget {
 }
 
 class _SessionHistoryTile extends StatelessWidget {
+  // TODO: Testing edit - please work
   const _SessionHistoryTile({required this.session});
   final FocusSession session;
 
@@ -326,3 +346,4 @@ class _SessionHistoryTile extends StatelessWidget {
     );
   }
 }
+// TODO: Fix timer duplicate functions and add celebration dialog

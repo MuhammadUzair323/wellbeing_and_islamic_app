@@ -8,12 +8,15 @@ class FocusSessionTracker extends ChangeNotifier {
   FocusSessionTracker();
 
   static const String _sessionsKey = 'focus_sessions';
+  static const String _dailyGoalKey = 'daily_goal_minutes';
 
   List<FocusSession> _sessions = [];
+  int _dailyGoal = 0; // 0 means no goal set
   bool _isInitialized = false;
 
   List<FocusSession> get sessions => List.unmodifiable(_sessions);
   bool get isInitialized => _isInitialized;
+  int get dailyGoal => _dailyGoal;
 
   /// Initialize the tracker and load saved sessions.
   Future<void> initialize() async {
@@ -31,6 +34,7 @@ class FocusSessionTracker extends ChangeNotifier {
         _sessions = [];
       }
     }
+    _dailyGoal = prefs.getInt(_dailyGoalKey) ?? 0;
     _isInitialized = true;
     notifyListeners();
   }
@@ -48,6 +52,15 @@ class FocusSessionTracker extends ChangeNotifier {
     await _save();
     notifyListeners();
   }
+
+  /// Set the daily focus goal in minutes.
+  Future<void> setDailyGoal(int minutes) async {
+    _dailyGoal = minutes;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt(_dailyGoalKey, minutes);
+    notifyListeners();
+  }
+
 
   Future<void> _save() async {
     final prefs = await SharedPreferences.getInstance();

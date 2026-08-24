@@ -3,6 +3,9 @@ import 'package:provider/provider.dart';
 import '../domain/focus_session.dart';
 import '../trackers/focus_session_tracker.dart';
 import 'focus_session_page.dart';
+import 'package:flutter/services.dart';
+import 'session_exporter.dart';
+import 'sharing_service.dart';
 
 class SessionHistoryPage extends StatefulWidget {
   const SessionHistoryPage({super.key});
@@ -56,6 +59,13 @@ class _SessionHistoryPageState extends State<SessionHistoryPage>
         centerTitle: true,
         elevation: 0,
         backgroundColor: Colors.transparent,
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.share),
+            tooltip: 'Export Sessions',
+            onPressed: () => _exportAndShareSessions(context),
+          ),
+        ],
         bottom: TabBar(
           controller: _tabController,
           isScrollable: true,
@@ -86,6 +96,110 @@ class _SessionHistoryPageState extends State<SessionHistoryPage>
     final count = sessions.length;
     final totalMinutes = sessions.fold<int>(0, (s, e) => s + e.durationMinutes);
     return (count: count, totalMinutes: totalMinutes, avgMinutes: totalMinutes / count);
+  }
+
+
+
+  Future<void> _exportAndShareSessions(BuildContext context) async {
+    final tracker = context.read<FocusSessionTracker>();
+    if (!tracker.isInitialized) {
+      await tracker.initialize();
+    }
+    // Guard against async gap after initialize
+    if (!mounted) return;
+    
+    final sessions = List<FocusSession>.from(tracker.sessions);
+    if (sessions.isEmpty) {
+      // Use context immediately after mounted check - within same sync block
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('No sessions to export')),
+      );
+      return;
+    }
+
+    final csvData = SessionExporter.exportToCsv(sessions);
+    final textData = SessionExporter.exportToText(sessions);
+    final pdfBytes = await SessionExporter.exportToPdfBytes(sessions);
+    final timestamp = DateTime.now().toIso8601String().replaceAll(':', '-');
+
+    if (!mounted) return;
+
+    // Extract the dialog building to avoid context across async gap
+    await _showExportDialog(context, csvData, textData, pdfBytes, sessions, timestamp);
+  }
+
+  Future<void> _showExportDialog(BuildContext context, String csvData, String textData, 
+      Uint8List? pdfBytes, List<FocusSession> sessions, String timestamp) async {
+    // This is synchronous, so it's safe to use context
+    showDialog(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text('Export Sessions ($timestamp)'),
+        content: SizedBox(
+          width: double.maxFinite,
+          height: 300,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  'Available export options:',
+                  style: Theme.of(context).textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.bold),
+                ),
+                const SizedBox(height: 16),
+                ListTile(
+                  leading: const Icon(Icons.copy, color: Colors.blue),
+                  title: const Text('Copy CSV'),
+                  subtitle: const Text('Copy CSV data to clipboard'),
+                  onTap: () {
+                    Clipboard.setData(ClipboardData(text: csvData));
+                    if (!mounted) return;
+                    Navigator.of(context).pop();
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('CSV copied to clipboard')),
+                    );
+                  },
+                ),
+                ListTile(
+                  leading: const Icon(Icons.share, color: Colors.green),
+                  title: const Text('Share CSV'),
+                  subtitle: const Text('Share CSV data via system'),
+                  onTap: () async {
+                    Navigator.of(context).pop();
+                    await SharingService.shareCsv(csvData, context);
+                  },
+                ),
+                ListTile(
+                  leading: const Icon(Icons.description, color: Colors.orange),
+                  title: const Text('Share Text'),
+                  subtitle: const Text('Share formatted text export'),
+                  onTap: () async {
+                    Navigator.of(context).pop();
+                    await SharingService.shareText(textData, context);
+                  },
+                ),
+                if (pdfBytes != null)
+                  ListTile(
+                    leading: const Icon(Icons.picture_as_pdf, color: Colors.red),
+                    title: const Text('Share PDF'),
+                    subtitle: const Text('Share PDF export'),
+                    onTap: () async {
+                      Navigator.of(context).pop();
+                      await SharingService.sharePdf(sessions, context);
+                    },
+                  ),
+              ],
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('Close'),
+          ),
+        ],
+      ),
+    );
   }
 
   Widget _buildEmptyState(ThemeData theme) {
