@@ -18,13 +18,22 @@ class _SessionHistoryPageState extends State<SessionHistoryPage>
     with SingleTickerProviderStateMixin {
   late TabController _tabController;
   DateTimeFilter _filter = DateTimeFilter.all;
+  SessionStatusFilter _statusFilter = SessionStatusFilter.all;
+  FocusCategory? _categoryFilter;
+  bool _isExporting = false;
 
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: DateTimeFilter.values.length, vsync: this);
+    _tabController =
+        TabController(length: DateTimeFilter.values.length, vsync: this);
     _tabController.addListener(() {
-      setState(() { _filter = DateTimeFilter.values[_tabController.index]; });
+      if (!_tabController.indexIsChanging &&
+          _filter != DateTimeFilter.values[_tabController.index]) {
+        setState(() {
+          _filter = DateTimeFilter.values[_tabController.index];
+        });
+      }
     });
   }
 
@@ -35,18 +44,31 @@ class _SessionHistoryPageState extends State<SessionHistoryPage>
   }
 
   List<FocusSession> _getFilteredSessions(List<FocusSession> all) {
-    final now = DateTime.now();
     return all.where((s) {
-      final date = s.startTime;
+      final date = s.startTime.toLocal();
+      final now = DateTime.now();
+      final today = DateTime(now.year, now.month, now.day);
+      final sessionDay = DateTime(date.year, date.month, date.day);
       switch (_filter) {
         case DateTimeFilter.today:
-          return date.year == now.year && date.month == now.month && date.day == now.day;
+          if (sessionDay != today) return false;
         case DateTimeFilter.thisWeek:
-          final diff = now.difference(date).inDays;
-          return diff >= 0 && diff < 7;
+          final firstDay = DateTime(today.year, today.month, today.day - 6);
+          if (sessionDay.isBefore(firstDay) || sessionDay.isAfter(today)) {
+            return false;
+          }
+        case DateTimeFilter.thisMonth:
+          if (date.year != now.year || date.month != now.month) return false;
         case DateTimeFilter.all:
-          return true;
+          break;
       }
+      if (_statusFilter == SessionStatusFilter.completed && !s.isCompleted) {
+        return false;
+      }
+      if (_statusFilter == SessionStatusFilter.abandoned && s.isCompleted) {
+        return false;
+      }
+      return _categoryFilter == null || s.category == _categoryFilter;
     }).toList();
   }
 
@@ -61,9 +83,16 @@ class _SessionHistoryPageState extends State<SessionHistoryPage>
         backgroundColor: Colors.transparent,
         actions: [
           IconButton(
-            icon: const Icon(Icons.share),
+            icon: _isExporting
+                ? const SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.share),
             tooltip: 'Export Sessions',
-            onPressed: () => _exportAndShareSessions(context),
+            onPressed:
+                _isExporting ? null : () => _exportAndShareSessions(context),
           ),
         ],
         bottom: TabBar(
@@ -71,7 +100,8 @@ class _SessionHistoryPageState extends State<SessionHistoryPage>
           isScrollable: true,
           tabs: DateTimeFilter.values.map((f) => Tab(text: f.label)).toList(),
           indicatorColor: theme.colorScheme.primary,
-          unselectedLabelColor: theme.colorScheme.onSurface.withValues(alpha: 0.6),
+          unselectedLabelColor:
+              theme.colorScheme.onSurface.withValues(alpha: 0.6),
           labelColor: theme.colorScheme.primary,
         ),
       ),
@@ -80,58 +110,90 @@ class _SessionHistoryPageState extends State<SessionHistoryPage>
           if (!tracker.isInitialized) {
             return const Center(child: CircularProgressIndicator());
           }
-          final filtered = _getFilteredSessions(List<FocusSession>.from(tracker.sessions));
+          final filtered =
+              _getFilteredSessions(List<FocusSession>.from(tracker.sessions));
           final stats = _computeStats(filtered);
-          return RefreshIndicator(
-            onRefresh: () => tracker.initialize(),
-            child: filtered.isEmpty ? _buildEmptyState(theme) : _buildList(filtered, stats, theme),
+          return Column(
+            children: [
+              _buildFilters(theme),
+              Expanded(
+                child: filtered.isEmpty
+                    ? _buildEmptyState(theme,
+                        hasSessions: tracker.sessions.isNotEmpty)
+                    : _buildList(filtered, stats, theme),
+              ),
+            ],
           );
         },
       ),
     );
   }
 
-  ({int count, int totalMinutes, double avgMinutes}) _computeStats(List<FocusSession> sessions) {
+  ({int count, int totalMinutes, double avgMinutes}) _computeStats(
+      List<FocusSession> sessions) {
     if (sessions.isEmpty) return (count: 0, totalMinutes: 0, avgMinutes: 0.0);
     final count = sessions.length;
     final totalMinutes = sessions.fold<int>(0, (s, e) => s + e.durationMinutes);
-    return (count: count, totalMinutes: totalMinutes, avgMinutes: totalMinutes / count);
+    return (
+      count: count,
+      totalMinutes: totalMinutes,
+      avgMinutes: totalMinutes / count
+    );
   }
-
-
 
   Future<void> _exportAndShareSessions(BuildContext context) async {
-    final tracker = context.read<FocusSessionTracker>();
-    if (!tracker.isInitialized) {
-      await tracker.initialize();
-    }
-    // Guard against async gap after initialize
-    if (!mounted) return;
-    
-    final sessions = List<FocusSession>.from(tracker.sessions);
-    if (sessions.isEmpty) {
-      // Use context immediately after mounted check - within same sync block
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('No sessions to export')),
+    if (_isExporting) return;
+    setState(() => _isExporting = true);
+    try {
+      final tracker = context.read<FocusSessionTracker>();
+      if (!tracker.isInitialized) await tracker.initialize();
+      if (!context.mounted) return;
+
+      final sessions =
+          _getFilteredSessions(List<FocusSession>.from(tracker.sessions));
+      if (sessions.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('No sessions to export')),
+        );
+        return;
+      }
+
+      final csvData = SessionExporter.exportToCsv(sessions);
+      final textData = SessionExporter.exportToText(sessions);
+      final jsonData = SessionExporter.exportToJson(sessions);
+      final pdfBytes = await SessionExporter.exportToPdfBytes(sessions);
+      if (!context.mounted) return;
+
+      final timestamp = DateTime.now().toIso8601String().replaceAll(':', '-');
+      await _showExportDialog(
+        context,
+        csvData,
+        jsonData,
+        textData,
+        pdfBytes,
+        sessions,
+        timestamp,
       );
-      return;
+    } catch (error) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not prepare export: $error')),
+      );
+    } finally {
+      if (mounted) setState(() => _isExporting = false);
     }
-
-    final csvData = SessionExporter.exportToCsv(sessions);
-    final textData = SessionExporter.exportToText(sessions);
-    final pdfBytes = await SessionExporter.exportToPdfBytes(sessions);
-    final timestamp = DateTime.now().toIso8601String().replaceAll(':', '-');
-
-    if (!mounted) return;
-
-    // Extract the dialog building to avoid context across async gap
-    await _showExportDialog(context, csvData, textData, pdfBytes, sessions, timestamp);
   }
 
-  Future<void> _showExportDialog(BuildContext context, String csvData, String textData, 
-      Uint8List? pdfBytes, List<FocusSession> sessions, String timestamp) async {
-    // This is synchronous, so it's safe to use context
-    showDialog(
+  Future<void> _showExportDialog(
+    BuildContext context,
+    String csvData,
+    String jsonData,
+    String textData,
+    Uint8List? pdfBytes,
+    List<FocusSession> sessions,
+    String timestamp,
+  ) {
+    return showDialog<void>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text('Export Sessions ($timestamp)'),
@@ -144,13 +206,16 @@ class _SessionHistoryPageState extends State<SessionHistoryPage>
               children: [
                 Text(
                   'Available export options:',
-                  style: Theme.of(context).textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.bold),
+                  style: Theme.of(dialogContext)
+                      .textTheme
+                      .bodyLarge
+                      ?.copyWith(fontWeight: FontWeight.bold),
                 ),
                 const SizedBox(height: 16),
                 ListTile(
                   leading: const Icon(Icons.copy, color: Colors.blue),
                   title: const Text('Copy CSV'),
-                  subtitle: const Text('Copy CSV data to clipboard'),
+                  subtitle: Text('${sessions.length} filtered sessions'),
                   onTap: () {
                     Clipboard.setData(ClipboardData(text: csvData));
                     if (!mounted) return;
@@ -161,12 +226,25 @@ class _SessionHistoryPageState extends State<SessionHistoryPage>
                   },
                 ),
                 ListTile(
+                  leading: const Icon(Icons.data_object, color: Colors.indigo),
+                  title: const Text('Share JSON'),
+                  subtitle: const Text('Structured session data'),
+                  onTap: () async {
+                    Navigator.of(dialogContext).pop();
+                    if (context.mounted) {
+                      await SharingService.shareText(jsonData, context);
+                    }
+                  },
+                ),
+                ListTile(
                   leading: const Icon(Icons.share, color: Colors.green),
                   title: const Text('Share CSV'),
                   subtitle: const Text('Share CSV data via system'),
                   onTap: () async {
-                    Navigator.of(context).pop();
-                    await SharingService.shareCsv(csvData, context);
+                    Navigator.of(dialogContext).pop();
+                    if (context.mounted) {
+                      await SharingService.shareCsv(csvData, context);
+                    }
                   },
                 ),
                 ListTile(
@@ -174,18 +252,27 @@ class _SessionHistoryPageState extends State<SessionHistoryPage>
                   title: const Text('Share Text'),
                   subtitle: const Text('Share formatted text export'),
                   onTap: () async {
-                    Navigator.of(context).pop();
-                    await SharingService.shareText(textData, context);
+                    Navigator.of(dialogContext).pop();
+                    if (context.mounted) {
+                      await SharingService.shareText(textData, context);
+                    }
                   },
                 ),
                 if (pdfBytes != null)
                   ListTile(
-                    leading: const Icon(Icons.picture_as_pdf, color: Colors.red),
+                    leading:
+                        const Icon(Icons.picture_as_pdf, color: Colors.red),
                     title: const Text('Share PDF'),
                     subtitle: const Text('Share PDF export'),
                     onTap: () async {
-                      Navigator.of(context).pop();
-                      await SharingService.sharePdf(sessions, context);
+                      Navigator.of(dialogContext).pop();
+                      if (context.mounted) {
+                        await SharingService.sharePdf(
+                          sessions,
+                          context,
+                          pdfBytes: pdfBytes,
+                        );
+                      }
                     },
                   ),
               ],
@@ -202,39 +289,116 @@ class _SessionHistoryPageState extends State<SessionHistoryPage>
     );
   }
 
-  Widget _buildEmptyState(ThemeData theme) {
+  Widget _buildEmptyState(ThemeData theme, {required bool hasSessions}) {
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(32),
         child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-          Icon(Icons.inbox_outlined, size: 64, color: theme.colorScheme.onSurface.withValues(alpha: 0.3)),
+          Icon(Icons.inbox_outlined,
+              size: 64,
+              color: theme.colorScheme.onSurface.withValues(alpha: 0.3)),
           const SizedBox(height: 16),
-          Text('No sessions yet', style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
-          const SizedBox(height: 8),
-          Text('Start a focus session to begin tracking your productivity.', style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurface.withValues(alpha: 0.6)), textAlign: TextAlign.center),
-          const SizedBox(height: 24),
-          ElevatedButton.icon(
-            onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const FocusSessionPage())),
-            icon: const Icon(Icons.play_arrow, size: 18),
-            label: const Text('Start Focus Session'),
+          Text(
+            hasSessions ? 'No matching sessions' : 'No sessions yet',
+            style: theme.textTheme.titleMedium
+                ?.copyWith(fontWeight: FontWeight.w600),
           ),
+          const SizedBox(height: 8),
+          Text(
+            hasSessions
+                ? 'Try another date, status, or category filter.'
+                : 'Start a focus session to begin tracking your productivity.',
+            style: theme.textTheme.bodyMedium?.copyWith(
+                color: theme.colorScheme.onSurface.withValues(alpha: 0.6)),
+            textAlign: TextAlign.center,
+          ),
+          const SizedBox(height: 24),
+          if (!hasSessions)
+            ElevatedButton.icon(
+              onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute(builder: (_) => const FocusSessionPage())),
+              icon: const Icon(Icons.play_arrow, size: 18),
+              label: const Text('Start Focus Session'),
+            )
         ]),
       ),
     );
   }
 
-  Widget _buildList(List<FocusSession> sessions, ({int count, int totalMinutes, double avgMinutes}) stats, ThemeData theme) {
+  Widget _buildFilters(ThemeData theme) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
+      child: Wrap(
+        spacing: 8,
+        runSpacing: 4,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          DropdownButton<SessionStatusFilter>(
+            value: _statusFilter,
+            underline: const SizedBox.shrink(),
+            items: SessionStatusFilter.values
+                .map((filter) => DropdownMenuItem(
+                      value: filter,
+                      child: Text(filter.label),
+                    ))
+                .toList(),
+            onChanged: (value) => setState(
+              () => _statusFilter = value ?? SessionStatusFilter.all,
+            ),
+          ),
+          DropdownButton<FocusCategory?>(
+            value: _categoryFilter,
+            underline: const SizedBox.shrink(),
+            hint: const Text('All categories'),
+            items: [
+              const DropdownMenuItem<FocusCategory?>(
+                child: Text('All categories'),
+              ),
+              ...FocusCategory.values.map(
+                (category) => DropdownMenuItem(
+                  value: category,
+                  child: Text(category.label),
+                ),
+              ),
+            ],
+            onChanged: (value) => setState(() => _categoryFilter = value),
+          ),
+          if (_statusFilter != SessionStatusFilter.all ||
+              _categoryFilter != null)
+            TextButton(
+              onPressed: () => setState(() {
+                _statusFilter = SessionStatusFilter.all;
+                _categoryFilter = null;
+              }),
+              child: const Text('Clear filters'),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildList(
+      List<FocusSession> sessions,
+      ({int count, int totalMinutes, double avgMinutes}) stats,
+      ThemeData theme) {
     final isFiltered = _filter != DateTimeFilter.all;
     return Column(children: [
       Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-        child: Row(children: [
-          _StatChip(label: 'Sessions', value: stats.count.toString(), color: theme.colorScheme.primary),
-          const SizedBox(width: 12),
-          _StatChip(label: 'Total Time', value: _formatMinutes(stats.totalMinutes), color: theme.colorScheme.secondary),
-          const SizedBox(width: 12),
-          _StatChip(label: 'Avg / Session', value: _formatAvg(stats.avgMinutes), color: theme.colorScheme.tertiary),
-          if (isFiltered) ...[const SizedBox(width: 12), _FilterBadge(filter: _filter)],
+        child: Wrap(spacing: 8, runSpacing: 8, children: [
+          _StatChip(
+              label: 'Sessions',
+              value: stats.count.toString(),
+              color: theme.colorScheme.primary),
+          _StatChip(
+              label: 'Total Time',
+              value: _formatMinutes(stats.totalMinutes),
+              color: theme.colorScheme.secondary),
+          _StatChip(
+              label: 'Avg / Session',
+              value: _formatAvg(stats.avgMinutes),
+              color: theme.colorScheme.tertiary),
+          if (isFiltered) _FilterBadge(filter: _filter),
         ]),
       ),
       Expanded(
@@ -242,7 +406,8 @@ class _SessionHistoryPageState extends State<SessionHistoryPage>
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
           itemCount: sessions.length,
           separatorBuilder: (_, __) => const SizedBox(height: 12),
-          itemBuilder: (context, index) => _SessionHistoryTile(session: sessions[index]),
+          itemBuilder: (context, index) =>
+              _SessionHistoryTile(session: sessions[index]),
         ),
       ),
     ]);
@@ -283,9 +448,13 @@ class _SessionHistoryTile extends StatelessWidget {
               borderRadius: BorderRadius.circular(8),
             ),
             child: Icon(
-              Icons.timer_outlined,
+              session.isCompleted
+                  ? Icons.timer_outlined
+                  : Icons.warning_amber_outlined,
               size: 20,
-              color: theme.colorScheme.primary,
+              color: session.isCompleted
+                  ? theme.colorScheme.primary
+                  : theme.colorScheme.error,
             ),
           ),
           const SizedBox(width: 12),
@@ -303,6 +472,16 @@ class _SessionHistoryTile extends StatelessWidget {
                   '${session.formattedDate} at ${session.formattedTime}',
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
+                  ),
+                ),
+                Text(
+                  '${session.category.label} • ${session.sessionType.label} • '
+                  '${session.isCompleted ? 'Completed' : 'Abandoned'}'
+                  '${session.interruptionCount > 0 ? ' • ${session.interruptionCount} interruptions' : ''}',
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: session.isCompleted
+                        ? theme.colorScheme.primary
+                        : theme.colorScheme.error,
                   ),
                 ),
               ],
@@ -324,13 +503,25 @@ class _SessionHistoryTile extends StatelessWidget {
 enum DateTimeFilter {
   all(label: 'All Time'),
   today(label: 'Today'),
-  thisWeek(label: 'This Week');
+  thisWeek(label: 'Last 7 Days'),
+  thisMonth(label: 'This Month');
+
   const DateTimeFilter({required this.label});
   final String label;
 }
 
+enum SessionStatusFilter {
+  all('All status'),
+  completed('Completed'),
+  abandoned('Abandoned');
+
+  const SessionStatusFilter(this.label);
+  final String label;
+}
+
 class _StatChip extends StatelessWidget {
-  const _StatChip({required this.label, required this.value, required this.color});
+  const _StatChip(
+      {required this.label, required this.value, required this.color});
   final String label, value;
   final Color color;
   @override
@@ -338,10 +529,16 @@ class _StatChip extends StatelessWidget {
     final theme = Theme.of(context);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-      decoration: BoxDecoration(color: color.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(8)),
+      decoration: BoxDecoration(
+          color: color.withValues(alpha: 0.12),
+          borderRadius: BorderRadius.circular(8)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(label, style: theme.textTheme.labelSmall?.copyWith(color: color, fontWeight: FontWeight.w500)),
-        Text(value, style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.bold, color: color)),
+        Text(label,
+            style: theme.textTheme.labelSmall
+                ?.copyWith(color: color, fontWeight: FontWeight.w500)),
+        Text(value,
+            style: theme.textTheme.bodyMedium
+                ?.copyWith(fontWeight: FontWeight.bold, color: color)),
       ]),
     );
   }
@@ -355,8 +552,12 @@ class _FilterBadge extends StatelessWidget {
     final theme = Theme.of(context);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-      decoration: BoxDecoration(color: theme.colorScheme.primary.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(12)),
-      child: Text(filter.label, style: theme.textTheme.labelSmall?.copyWith(color: theme.colorScheme.primary, fontWeight: FontWeight.w500)),
+      decoration: BoxDecoration(
+          color: theme.colorScheme.primary.withValues(alpha: 0.12),
+          borderRadius: BorderRadius.circular(12)),
+      child: Text(filter.label,
+          style: theme.textTheme.labelSmall?.copyWith(
+              color: theme.colorScheme.primary, fontWeight: FontWeight.w500)),
     );
   }
 }

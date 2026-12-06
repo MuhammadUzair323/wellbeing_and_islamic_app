@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:wellbeing_and_islamic_app/core/constants/storage_keys.dart';
 
 /// A generic streak tracker that can be used for any habit or activity.
 /// It tracks consecutive days of completion and provides warning state.
@@ -8,11 +9,9 @@ class StreakTracker extends ChangeNotifier {
 
   final String habitId;
 
-  static const String _completedDatesKeyPrefix = 'habit_';
-  static const String _completedDatesKeySuffix = '_completed_dates';
-
   String get _completedDatesKey =>
-      '$_completedDatesKeyPrefix$habitId$_completedDatesKeySuffix';
+      '${StorageKeys.habitCompletedDatesPrefix}$habitId'
+      '${StorageKeys.habitCompletedDatesSuffix}';
 
   /// Set of dates (in yyyy-MM-dd format) for which the habit was completed.
   Set<String> _completedDates = {};

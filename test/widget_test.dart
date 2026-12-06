@@ -14,8 +14,13 @@ void main() {
 
       await tester.pumpWidget(const WellbeingApp());
 
+      expect(find.text('Build a day that supports you.'), findsOneWidget);
       expect(find.text('Focus Engine'), findsAtLeastNWidgets(1));
       expect(find.text('Islamic Hub'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('Settings and backup'));
+      await tester.pumpAndSettle();
+      expect(find.text('Private data backup'), findsOneWidget);
     });
 
     testWidgets('hides Islamic tab in universal edition', (tester) async {

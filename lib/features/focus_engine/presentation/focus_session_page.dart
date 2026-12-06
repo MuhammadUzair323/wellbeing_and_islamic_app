@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:provider/provider.dart';
@@ -9,8 +11,6 @@ import 'widgets/timer_controls.dart';
 import 'widgets/session_complete_celebration.dart';
 import 'session_history_page.dart';
 import 'focus_goal_settings_widget.dart';
-
-// TODO: Fix duplicate functions (_onStart, _onPause at lines 138,147) and add celebration dialog
 
 /// Focus session page with interactive timer.
 class FocusSessionPage extends StatefulWidget {
@@ -30,10 +30,9 @@ class _FocusSessionPageState extends State<FocusSessionPage>
   int _remainingSeconds = 25 * 60;
   bool _showCelebration = false;
 
-  // Timer tick
   late Ticker _ticker;
-  Duration _lastElapsed = Duration.zero;
-  double _fractionalSecondsAccumulated = 0.0;
+  DateTime? _deadline;
+  DateTime? _sessionStartedAt;
 
   // Custom input
   final TextEditingController _customController = TextEditingController();
@@ -58,84 +57,81 @@ class _FocusSessionPageState extends State<FocusSessionPage>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed &&
-        _timerState == TimerState.running) {}
+        _timerState == TimerState.running &&
+        _deadline != null) {
+      _updateRemainingTime();
+    }
   }
 
-  void _onTick(Duration elapsed) {
-    if (_timerState != TimerState.running) {
-      _lastElapsed = elapsed;
-      return;
-    }
-    final delta = elapsed - _lastElapsed;
-    _lastElapsed = elapsed;
+  void _onTick(Duration _) => _updateRemainingTime();
 
-    // Add the elapsed time to our accumulated fractional seconds
-    _fractionalSecondsAccumulated += delta.inMilliseconds / 1000.0;
-
-    // Calculate how many whole seconds we have accumulated
-    final wholeSecondsAccumulated = _fractionalSecondsAccumulated.floor();
-
-    // If we've accumulated at least one whole second, update the remaining time
-    if (wholeSecondsAccumulated > 0) {
-      setState(() {
-        _remainingSeconds = (_remainingSeconds - wholeSecondsAccumulated)
-            .clamp(0, _totalSeconds);
-        // Remove the whole seconds we've accounted for from our accumulator
-        _fractionalSecondsAccumulated -= wholeSecondsAccumulated;
-
-        if (_remainingSeconds <= 0) {
-          _onSessionComplete();
-        }
-      });
-    }
+  void _updateRemainingTime() {
+    final deadline = _deadline;
+    if (_timerState != TimerState.running || deadline == null) return;
+    final milliseconds = deadline.difference(DateTime.now()).inMilliseconds;
+    final remaining = milliseconds <= 0 ? 0 : (milliseconds / 1000).ceil();
+    if (remaining == _remainingSeconds) return;
+    setState(() {
+      _remainingSeconds = remaining.clamp(0, _totalSeconds);
+      if (_remainingSeconds == 0) _onSessionComplete();
+    });
   }
 
   void _onSessionComplete() {
+    if (_timerState == TimerState.completed) return;
     _timerState = TimerState.completed;
+    _deadline = null;
     _ticker.stop();
-    _saveSession();
     _showCelebration = true;
+    unawaited(_saveSession());
   }
 
   void _onStart() {
-    if (_timerState == TimerState.idle || _timerState == TimerState.paused) {
-      setState(() {
-        _timerState = TimerState.running;
-        // Reset timing variables to prevent mid-countdown start
-        _lastElapsed = Duration.zero;
-        _fractionalSecondsAccumulated = 0.0;
-        _remainingSeconds = _totalSeconds;
-      });
-      _ticker.start();
-    }
+    if (_showCelebration || _timerState == TimerState.running) return;
+    _sessionStartedAt = DateTime.now();
+    _remainingSeconds = _totalSeconds;
+    _deadline = DateTime.now().add(Duration(seconds: _remainingSeconds));
+    setState(() => _timerState = TimerState.running);
+    _ticker.start();
   }
 
   void _onPause() {
+    _updateRemainingTime();
+    if (_remainingSeconds == 0) return;
+    _deadline = null;
     setState(() {
       _timerState = TimerState.paused;
     });
     _ticker.stop();
   }
 
-
-
   Future<void> _saveSession() async {
-    final tracker = context.read<FocusSessionTracker>();
-    final label = _selectedPreset?.label ?? 'Custom $_customMinutes min';
-    final session = FocusSession(
-      id: DateTime.now().millisecondsSinceEpoch.toString(),
-      startTime: DateTime.now().subtract(Duration(minutes: _customMinutes)),
-      durationMinutes: _customMinutes,
-      label: label,
-    );
-    await tracker.addSession(session);
+    try {
+      final tracker = context.read<FocusSessionTracker>();
+      final completedAt = DateTime.now();
+      final session = FocusSession(
+        id: completedAt.microsecondsSinceEpoch.toString(),
+        startTime: _sessionStartedAt ??
+            completedAt.subtract(Duration(minutes: _customMinutes)),
+        completedAt: completedAt,
+        durationMinutes: _customMinutes,
+        label: _selectedPreset?.label ?? 'Custom $_customMinutes min',
+        sessionType: _selectedPreset?.sessionType ?? SessionType.focus,
+      );
+      await tracker.addSession(session);
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not save focus session: $error')),
+      );
+    }
   }
 
   void _onResume() {
+    if (_timerState != TimerState.paused) return;
+    _deadline = DateTime.now().add(Duration(seconds: _remainingSeconds));
     setState(() {
       _timerState = TimerState.running;
-      _lastElapsed = Duration.zero;
-      _fractionalSecondsAccumulated = 0.0;
     });
     _ticker.start();
   }
@@ -144,7 +140,8 @@ class _FocusSessionPageState extends State<FocusSessionPage>
     setState(() {
       _timerState = TimerState.idle;
       _remainingSeconds = _totalSeconds;
-      _fractionalSecondsAccumulated = 0.0;
+      _deadline = null;
+      _sessionStartedAt = null;
     });
     _ticker.stop();
   }
@@ -175,6 +172,7 @@ class _FocusSessionPageState extends State<FocusSessionPage>
       _showCelebration = false;
       _timerState = TimerState.idle;
       _remainingSeconds = _totalSeconds;
+      _sessionStartedAt = null;
     });
   }
 
@@ -258,10 +256,10 @@ class _SessionHistoryPreview extends StatelessWidget {
                 ),
                 TextButton(
                   onPressed: () => Navigator.of(context).push(
-    MaterialPageRoute(
-      builder: (_) => const SessionHistoryPage(),
-    ),
-  ),
+                    MaterialPageRoute(
+                      builder: (_) => const SessionHistoryPage(),
+                    ),
+                  ),
                   child: const Text('View All'),
                 ),
               ],
@@ -346,4 +344,3 @@ class _SessionHistoryTile extends StatelessWidget {
     );
   }
 }
-// TODO: Fix timer duplicate functions and add celebration dialog

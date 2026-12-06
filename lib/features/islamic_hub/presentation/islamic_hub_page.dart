@@ -4,6 +4,13 @@ import 'package:provider/provider.dart';
 import 'package:wellbeing_and_islamic_app/app_config.dart';
 import 'package:wellbeing_and_islamic_app/core/widgets/feature_card.dart';
 import 'package:wellbeing_and_islamic_app/features/islamic_hub/domain/prayer.dart';
+import 'package:wellbeing_and_islamic_app/features/islamic_hub/presentation/dhikr/dhikr_page.dart';
+import 'package:wellbeing_and_islamic_app/features/islamic_hub/presentation/dua/dua_library_page.dart';
+import 'package:wellbeing_and_islamic_app/features/islamic_hub/presentation/quran/quran_page.dart';
+import 'package:wellbeing_and_islamic_app/features/islamic_hub/presentation/sunnah_fasting_page.dart';
+import 'package:wellbeing_and_islamic_app/features/islamic_hub/presentation/sadaqah_page.dart';
+import 'package:wellbeing_and_islamic_app/features/islamic_hub/presentation/islamic_consistency_page.dart';
+import 'package:wellbeing_and_islamic_app/features/islamic_hub/presentation/islamic_analytics_page.dart';
 import 'package:wellbeing_and_islamic_app/features/islamic_hub/presentation/widgets/prayer_card.dart';
 import 'package:wellbeing_and_islamic_app/features/islamic_hub/presentation/widgets/streak_card.dart';
 import 'package:wellbeing_and_islamic_app/features/islamic_hub/trackers/prayer_tracker.dart';
@@ -17,15 +24,16 @@ class IslamicHubPage extends StatefulWidget {
 }
 
 class _IslamicHubPageState extends State<IslamicHubPage> {
-  late final PrayerTracker _tracker;
   DateTime _selectedDate = DateTime.now();
   Timer? _midnightTimer;
+  String? _loadError;
+
+  PrayerTracker get _tracker => context.read<PrayerTracker>();
 
   @override
   void initState() {
     super.initState();
     assert(AppConfig.isIslamicEdition);
-    _tracker = PrayerTracker();
     _loadSelectedDate();
     _startMidnightTimer();
   }
@@ -36,8 +44,16 @@ class _IslamicHubPageState extends State<IslamicHubPage> {
     super.dispose();
   }
 
-  void _loadSelectedDate() {
-    _tracker.loadForDate(_selectedDate);
+  Future<void> _loadSelectedDate() async {
+    try {
+      await _tracker.loadForDate(_selectedDate);
+      if (mounted && _loadError != null) {
+        setState(() => _loadError = null);
+      }
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _loadError = 'Could not load prayers: $error');
+    }
   }
 
   void _startMidnightTimer() {
@@ -92,6 +108,7 @@ class _IslamicHubPageState extends State<IslamicHubPage> {
       },
     );
 
+    if (!mounted) return;
     if (pickedDate != null && pickedDate != _selectedDate) {
       setState(() {
         _selectedDate =
@@ -115,42 +132,115 @@ class _IslamicHubPageState extends State<IslamicHubPage> {
 
   @override
   Widget build(BuildContext context) {
-    return ChangeNotifierProvider<PrayerTracker>.value(
-      value: _tracker,
+    return DefaultTabController(
+      length: 8,
       child: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: ListView(
-            children: [
-              const Text(
-                'Islamic Hub',
-                style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
+        child: Column(
+          children: [
+            // Custom App Bar with Title and TabBar
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+              child: Row(
+                children: [
+                  Text(
+                    'Islamic Hub',
+                    style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                          fontWeight: FontWeight.bold,
+                        ),
+                  ),
+                  const Spacer(),
+                  _buildDateSelector(context),
+                ],
               ),
-              const SizedBox(height: 16),
-              _buildDateSelector(context),
-              const SizedBox(height: 12),
-              _buildIslamicCalendarInfo(context),
-              const SizedBox(height: 16),
-              _buildPrayerSection(),
-              const SizedBox(height: 24),
-              const Text(
-                'More',
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
+            ),
+            _buildIslamicCalendarInfo(context),
+            const SizedBox(height: 8),
+            TabBar(
+              isScrollable: true,
+              tabAlignment: TabAlignment.start,
+              labelColor: Theme.of(context).colorScheme.primary,
+              unselectedLabelColor: Theme.of(context)
+                  .colorScheme
+                  .onSurface
+                  .withValues(alpha: 0.6),
+              indicatorColor: Theme.of(context).colorScheme.primary,
+              tabs: const [
+                Tab(text: 'Prayers'),
+                Tab(text: 'Quran'),
+                Tab(text: 'Dhikr'),
+                Tab(text: 'Duas'),
+                Tab(text: 'Fasting'),
+                Tab(text: 'Charity'),
+                Tab(text: 'Consistency'),
+                Tab(text: 'Insights'),
+              ],
+            ),
+            const Divider(height: 1),
+            Expanded(
+              child: TabBarView(
+                children: [
+                  _buildPrayersTab(),
+                  const QuranPage(),
+                  const DhikrPage(),
+                  const DuaLibraryPage(),
+                  const SunnahFastingPage(),
+                  const SadaqahPage(),
+                  const IslamicConsistencyPage(),
+                  const IslamicAnalyticsPage(),
+                ],
               ),
-              const SizedBox(height: 8),
-              const FeatureCard(
-                icon: Icons.menu_book_outlined,
-                title: 'Quran Streak Logging',
-                subtitle: 'Record daily recitation and build streaks.',
-              ),
-              const FeatureCard(
-                icon: Icons.auto_awesome_outlined,
-                title: 'Ayah & Hadith Reminder',
-                subtitle: 'Receive authentic daily spiritual reminders.',
-              ),
-            ],
-          ),
+            ),
+          ],
         ),
+      ),
+    );
+  }
+
+  Widget _buildPrayersTab() {
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _buildDateSelector(context),
+          const SizedBox(height: 12),
+          _buildPrayerSection(),
+          const SizedBox(height: 24),
+          const Text(
+            'More Islamic Features',
+            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
+          ),
+          const SizedBox(height: 8),
+          FeatureCard(
+            icon: Icons.menu_book_outlined,
+            title: 'Quran Streak Logging',
+            subtitle: 'Record daily recitation and build streaks.',
+            onTap: () {
+              DefaultTabController.of(context).animateTo(1);
+            },
+          ),
+          const FeatureCard(
+            icon: Icons.auto_awesome_outlined,
+            title: 'Ayah & Hadith Reminder',
+            subtitle: 'Receive authentic daily spiritual reminders.',
+          ),
+          FeatureCard(
+            icon: Icons.auto_awesome_outlined,
+            title: 'Dhikr & Tasbih Counter',
+            subtitle: 'Count and track your daily adhkar.',
+            onTap: () {
+              DefaultTabController.of(context).animateTo(2);
+            },
+          ),
+          FeatureCard(
+            icon: Icons.favorite_outline,
+            title: 'Dua Library',
+            subtitle: 'Browse, favorite, and learn authentic supplications.',
+            onTap: () {
+              DefaultTabController.of(context).animateTo(3);
+            },
+          ),
+        ],
       ),
     );
   }
@@ -295,6 +385,22 @@ class _IslamicHubPageState extends State<IslamicHubPage> {
   Widget _buildPrayerSection() {
     return Consumer<PrayerTracker>(
       builder: (context, tracker, child) {
+        if (_loadError != null) {
+          return Card(
+            child: ListTile(
+              leading: const Icon(Icons.error_outline),
+              title: const Text('Prayer history unavailable'),
+              subtitle: Text(_loadError!),
+              trailing: TextButton(
+                onPressed: () {
+                  setState(() => _loadError = null);
+                  _loadSelectedDate();
+                },
+                child: const Text('Retry'),
+              ),
+            ),
+          );
+        }
         if (!tracker.isInitialized) {
           return const Center(
             child: Padding(
@@ -303,11 +409,15 @@ class _IslamicHubPageState extends State<IslamicHubPage> {
             ),
           );
         }
+
+        final obligatory = Prayer.values.where((p) => p.isObligatory).toList();
+        final sunnahNafl = Prayer.values.where((p) => !p.isObligatory).toList();
+
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const Text(
-              'Daily Prayer Tracker',
+              'Obligatory Prayers',
               style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
             ),
             const SizedBox(height: 8),
@@ -318,18 +428,41 @@ class _IslamicHubPageState extends State<IslamicHubPage> {
               hasWarning: tracker.hasWarning,
             ),
             const SizedBox(height: 12),
-            for (final prayer in Prayer.values)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: PrayerCard(
-                  prayer: prayer,
-                  completed: tracker.activeDatePrayers[prayer] ?? false,
-                  onToggle: () => tracker.togglePrayer(prayer),
-                ),
+            ...obligatory.map((p) => _buildPrayerCard(p, tracker)),
+            if (sunnahNafl.isNotEmpty) ...[
+              const SizedBox(height: 24),
+              const Text(
+                'Sunnah & Nafl',
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
               ),
+              const SizedBox(height: 12),
+              ...sunnahNafl.map((p) => _buildPrayerCard(p, tracker)),
+            ],
           ],
         );
       },
     );
+  }
+
+  Widget _buildPrayerCard(Prayer prayer, PrayerTracker tracker) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: PrayerCard(
+        prayer: prayer,
+        completed: tracker.activeDatePrayers[prayer] ?? false,
+        onToggle: () => _togglePrayer(prayer, tracker),
+      ),
+    );
+  }
+
+  Future<void> _togglePrayer(Prayer prayer, PrayerTracker tracker) async {
+    try {
+      await tracker.togglePrayer(prayer);
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not update prayer: $error')),
+      );
+    }
   }
 }

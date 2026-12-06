@@ -1,12 +1,16 @@
 import 'package:flutter/material.dart';
 
-/// The five obligatory daily prayers (Salah / Namaz).
+/// The various types of prayers (Obligatory, Sunnah, Nafl).
 enum Prayer {
   fajr,
   dhuhr,
   asr,
   maghrib,
   isha,
+  tahajjud,
+  ishraq,
+  duha,
+  witr,
 }
 
 /// Metadata for each [Prayer] kept in a single, modular extension.
@@ -24,6 +28,28 @@ extension PrayerX on Prayer {
         return 'Maghrib';
       case Prayer.isha:
         return 'Isha';
+      case Prayer.tahajjud:
+        return 'Tahajjud';
+      case Prayer.ishraq:
+        return 'Ishraq';
+      case Prayer.duha:
+        return 'Duha';
+      case Prayer.witr:
+        return 'Witr';
+    }
+  }
+
+  /// Whether the prayer is one of the five obligatory daily prayers.
+  bool get isObligatory {
+    switch (this) {
+      case Prayer.fajr:
+      case Prayer.dhuhr:
+      case Prayer.asr:
+      case Prayer.maghrib:
+      case Prayer.isha:
+        return true;
+      default:
+        return false;
     }
   }
 
@@ -40,6 +66,14 @@ extension PrayerX on Prayer {
         return 'Sunset';
       case Prayer.isha:
         return 'Night';
+      case Prayer.tahajjud:
+        return 'Late Night (Sunnah)';
+      case Prayer.ishraq:
+        return 'Post-Sunrise (Nafl)';
+      case Prayer.duha:
+        return 'Forenoon (Nafl)';
+      case Prayer.witr:
+        return 'After Isha (Sunnah/Wajib)';
     }
   }
 
@@ -56,6 +90,14 @@ extension PrayerX on Prayer {
         return Icons.brightness_5_outlined;
       case Prayer.isha:
         return Icons.nights_stay_outlined;
+      case Prayer.tahajjud:
+        return Icons.auto_awesome;
+      case Prayer.ishraq:
+        return Icons.wb_twilight;
+      case Prayer.duha:
+        return Icons.sunny;
+      case Prayer.witr:
+        return Icons.star;
     }
   }
 }

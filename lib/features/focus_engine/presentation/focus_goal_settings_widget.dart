@@ -6,137 +6,148 @@ class FocusGoalSettingsWidget extends StatefulWidget {
   const FocusGoalSettingsWidget({super.key});
 
   @override
-  State<FocusGoalSettingsWidget> createState() => _FocusGoalSettingsWidgetState();
+  State<FocusGoalSettingsWidget> createState() =>
+      _FocusGoalSettingsWidgetState();
 }
 
 class _FocusGoalSettingsWidgetState extends State<FocusGoalSettingsWidget> {
-  int _goalMinutes = 0;
+  final _formKey = GlobalKey<FormState>();
   final TextEditingController _goalController = TextEditingController();
+  bool _controllerInitialized = false;
+  bool _isSaving = false;
 
   @override
-  void initState() {
-    super.initState();
-    _loadGoal();
+  void dispose() {
+    _goalController.dispose();
+    super.dispose();
   }
 
-  Future<void> _loadGoal() async {
-    final tracker = Provider.of<FocusSessionTracker>(context, listen: false);
-    setState(() {
-      _goalMinutes = tracker.dailyGoal;
-      _goalController.text = _goalMinutes.toString();
-    });
-  }
-
-  Future<void> _saveGoal() async {
-    final tracker = Provider.of<FocusSessionTracker>(context, listen: false);
-    final goal = int.tryParse(_goalController.text) ?? 0;
-    await tracker.setDailyGoal(goal);
-    setState(() {
-      _goalMinutes = goal;
-    });
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('Goal set to ${_goalMinutes > 0 ? _goalMinutes : "no goal"} minutes'),
-        backgroundColor: Colors.green,
-      ),
-    );
+  Future<void> _saveGoal(FocusSessionTracker tracker) async {
+    if (!_formKey.currentState!.validate()) return;
+    final goal = int.parse(_goalController.text);
+    setState(() => _isSaving = true);
+    try {
+      await tracker.setDailyGoal(goal);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            goal == 0 ? 'Daily focus goal cleared.' : 'Daily goal saved.',
+          ),
+        ),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not save focus goal: $error')),
+      );
+    } finally {
+      if (mounted) setState(() => _isSaving = false);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      margin: const EdgeInsets.all(16),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                const Text(
-                  'Focus Goal',
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-                ),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                  decoration: BoxDecoration(
-                    color: _goalMinutes > 0 ? Colors.blue.shade100 : Colors.grey.shade300,
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: Text(
-                    _goalMinutes > 0 ? '$_goalMinutes min' : 'No Goal Set',
-                    style: TextStyle(
-                      color: _goalMinutes > 0 ? Colors.blue.shade800 : Colors.grey.shade700,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            TextField(
-              controller: _goalController,
-              keyboardType: TextInputType.number,
-              decoration: const InputDecoration(
-                labelText: 'Daily Goal (minutes)',
-                hintText: 'Enter target minutes (0 for no goal)',
-                border: OutlineInputBorder(),
-              ),
-            ),
-            const SizedBox(height: 16),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-              children: [
-                ElevatedButton.icon(
-                  onPressed: _saveGoal,
-                  icon: const Icon(Icons.save),
-                  label: const Text('Save Goal'),
-                ),
-                ElevatedButton.icon(
-                  onPressed: () {
-                    _goalController.clear();
-                    setState(() {
-                      _goalMinutes = 0;
-                    });
-                  },
-                  icon: const Icon(Icons.clear),
-                  label: const Text('Clear Goal'),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.grey.shade400,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            if (_goalMinutes > 0)
-              Column(
+    return Consumer<FocusSessionTracker>(
+      builder: (context, tracker, child) {
+        if (tracker.isInitialized && !_controllerInitialized) {
+          _goalController.text = tracker.dailyGoal.toString();
+          _controllerInitialized = true;
+        }
+        final goal = tracker.dailyGoal;
+        final minutesToday = tracker.getTotalMinutesForDate(DateTime.now());
+        final progress =
+            goal == 0 ? 0.0 : (minutesToday / goal).clamp(0.0, 1.0);
+
+        return Card(
+          margin: const EdgeInsets.all(16),
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Form(
+              key: _formKey,
+              child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
-                    'Goal Progress:',
-                    style: TextStyle(fontWeight: FontWeight.w600),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        'Focus Goal',
+                        style: Theme.of(context).textTheme.titleLarge,
+                      ),
+                      Chip(
+                        label: Text(
+                          goal > 0 ? '$goal min' : 'No goal set',
+                        ),
+                      ),
+                    ],
                   ),
-                  const SizedBox(height: 8),
-                  LinearProgressIndicator(
-                    value: 0.5, // Example progress - you could track actual progress
-                    backgroundColor: Colors.grey.shade300,
-                    color: Colors.blue,
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    'Progress toward daily goal (example: 12/25 min)',
-                    style: TextStyle(
-                      color: Colors.grey.shade600,
-                      fontSize: 12,
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    controller: _goalController,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(
+                      labelText: 'Daily goal (minutes)',
+                      helperText:
+                          'Enter 0 to turn the goal off (maximum 1,440).',
+                      border: OutlineInputBorder(),
                     ),
+                    validator: (value) {
+                      final minutes = int.tryParse(value ?? '');
+                      return minutes == null || minutes < 0 || minutes > 1440
+                          ? 'Enter a value from 0 to 1,440.'
+                          : null;
+                    },
                   ),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: FilledButton.icon(
+                          onPressed:
+                              _isSaving ? null : () => _saveGoal(tracker),
+                          icon: _isSaving
+                              ? const SizedBox(
+                                  width: 18,
+                                  height: 18,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
+                                )
+                              : const Icon(Icons.save_outlined),
+                          label: const Text('Save goal'),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      OutlinedButton(
+                        onPressed: _isSaving
+                            ? null
+                            : () {
+                                _goalController.text = '0';
+                                _saveGoal(tracker);
+                              },
+                        child: const Text('Clear'),
+                      ),
+                    ],
+                  ),
+                  if (goal > 0) ...[
+                    const SizedBox(height: 20),
+                    Text(
+                      'Today: $minutesToday of $goal focus minutes',
+                      style: Theme.of(context).textTheme.bodyMedium,
+                    ),
+                    const SizedBox(height: 8),
+                    LinearProgressIndicator(
+                      value: progress,
+                      minHeight: 8,
+                    ),
+                  ],
                 ],
               ),
-          ],
-        ),
-      ),
+            ),
+          ),
+        );
+      },
     );
   }
 }

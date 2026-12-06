@@ -1,11 +1,23 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:wellbeing_and_islamic_app/app_config.dart';
+import 'package:wellbeing_and_islamic_app/core/settings/app_settings_tracker.dart';
 import 'package:wellbeing_and_islamic_app/core/theme/app_theme.dart';
+import 'package:wellbeing_and_islamic_app/features/dashboard/presentation/unified_home_page.dart';
 import 'package:wellbeing_and_islamic_app/features/focus_engine/presentation/focus_dashboard_page.dart';
 import 'package:wellbeing_and_islamic_app/features/focus_engine/trackers/focus_session_tracker.dart';
 import 'package:wellbeing_and_islamic_app/features/islamic_hub/presentation/islamic_hub_page.dart';
 import 'package:wellbeing_and_islamic_app/features/islamic_hub/trackers/prayer_tracker.dart';
+import 'package:wellbeing_and_islamic_app/features/islamic_hub/trackers/quran_tracker.dart';
+import 'package:wellbeing_and_islamic_app/features/islamic_hub/trackers/dhikr_tracker.dart';
+import 'package:wellbeing_and_islamic_app/features/islamic_hub/trackers/dua_tracker.dart';
+import 'package:wellbeing_and_islamic_app/features/islamic_hub/trackers/fasting_tracker.dart';
+import 'package:wellbeing_and_islamic_app/features/islamic_hub/trackers/charity_tracker.dart';
+import 'package:wellbeing_and_islamic_app/features/wellbeing/trackers/screen_time_tracker.dart';
+import 'package:wellbeing_and_islamic_app/features/wellbeing/trackers/mood_tracker.dart';
+import 'package:wellbeing_and_islamic_app/features/wellbeing/trackers/routine_tracker.dart';
+import 'package:wellbeing_and_islamic_app/features/wellbeing/presentation/wellbeing_dashboard_page.dart';
+import 'package:wellbeing_and_islamic_app/features/settings/presentation/app_settings_page.dart';
 
 void main() {
   runApp(const WellbeingApp());
@@ -18,16 +30,29 @@ class WellbeingApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MultiProvider(
       providers: [
+        ChangeNotifierProvider(create: (_) => AppSettingsTracker()),
         ChangeNotifierProvider(create: (_) => FocusSessionTracker()),
         ChangeNotifierProvider(create: (_) => PrayerTracker()),
+        ChangeNotifierProvider(create: (_) => QuranTracker()),
+        ChangeNotifierProvider(create: (_) => DhikrTracker()),
+        ChangeNotifierProvider(create: (_) => DuaTracker()),
+        ChangeNotifierProvider(create: (_) => FastingTracker()),
+        ChangeNotifierProvider(create: (_) => CharityTracker()),
+        ChangeNotifierProvider(create: (_) => ScreenTimeTracker()),
+        ChangeNotifierProvider(create: (_) => MoodTracker()),
+        ChangeNotifierProvider(create: (_) => RoutineTracker()),
       ],
-      child: MaterialApp(
-        debugShowCheckedModeBanner: false,
-        title: AppConfig.isIslamicEdition
-            ? 'Focus Shield & Islamic Wellbeing Suite'
-            : 'Focus Shield',
-        theme: AppTheme.darkTheme,
-        home: const HomeDashboard(),
+      child: Consumer<AppSettingsTracker>(
+        builder: (context, settings, child) => MaterialApp(
+          debugShowCheckedModeBanner: false,
+          title: settings.isIslamicEdition
+              ? 'Focus Shield & Islamic Wellbeing Suite'
+              : 'Focus Shield',
+          theme: AppTheme.lightTheme,
+          darkTheme: AppTheme.darkTheme,
+          themeMode: settings.themeMode,
+          home: const HomeDashboard(),
+        ),
       ),
     );
   }
@@ -47,40 +72,80 @@ class _HomeDashboardState extends State<HomeDashboard> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      context.read<AppSettingsTracker>().initialize();
       context.read<FocusSessionTracker>().initialize();
-      // PrayerTracker doesn't seem to have an explicit initialize() in the same way, 
-      // but we should check if it needs one.
+      context.read<QuranTracker>().initialize();
+      context.read<DhikrTracker>().initialize();
+      context.read<DuaTracker>().initialize();
+      context.read<FastingTracker>().initialize();
+      context.read<CharityTracker>().initialize();
+      context.read<ScreenTimeTracker>().initialize();
+      context.read<MoodTracker>().initialize();
+      context.read<RoutineTracker>().initialize();
     });
   }
 
   @override
   Widget build(BuildContext context) {
+    final islamicEdition = AppConfig.isIslamicEdition;
+    const focusIndex = 1;
+    final islamicIndex = islamicEdition ? 2 : null;
+    final wellbeingIndex = islamicEdition ? 3 : 2;
     final pages = <Widget>[
+      UnifiedHomePage(
+        onOpenFocus: () => _selectPage(focusIndex),
+        onOpenIslamic:
+            islamicIndex == null ? null : () => _selectPage(islamicIndex),
+        onOpenWellbeing: () => _selectPage(wellbeingIndex),
+        onOpenSettings: _openSettings,
+      ),
       const FocusDashboardPage(),
-      if (AppConfig.isIslamicEdition) const IslamicHubPage(),
+      if (islamicEdition) const IslamicHubPage(),
+      const WellbeingDashboardPage(),
     ];
 
     final items = <BottomNavigationBarItem>[
       const BottomNavigationBarItem(
+        icon: Icon(Icons.home_outlined),
+        label: 'Home',
+      ),
+      const BottomNavigationBarItem(
         icon: Icon(Icons.shield_moon_outlined),
         label: 'Focus Engine',
       ),
-      if (AppConfig.isIslamicEdition)
+      if (islamicEdition)
         const BottomNavigationBarItem(
           icon: Icon(Icons.mosque_outlined),
           label: 'Islamic Hub',
         ),
+      const BottomNavigationBarItem(
+        icon: Icon(Icons.favorite_outline),
+        label: 'Wellbeing',
+      ),
     ];
 
     return Scaffold(
       body: IndexedStack(
-        index: _currentIndex,
+        index: _currentIndex.clamp(0, pages.length - 1).toInt(),
         children: pages,
       ),
       bottomNavigationBar: BottomNavigationBar(
-        currentIndex: _currentIndex,
+        currentIndex: _currentIndex.clamp(0, items.length - 1).toInt(),
         onTap: (index) => setState(() => _currentIndex = index),
         items: items,
+      ),
+    );
+  }
+
+  void _selectPage(int index) {
+    setState(() => _currentIndex = index);
+  }
+
+  Future<void> _openSettings() async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (context) => const AppSettingsPage(),
       ),
     );
   }

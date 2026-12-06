@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import '../domain/focus_session.dart';
+import '../domain/focus_analytics.dart';
 import '../trackers/focus_session_tracker.dart';
 import 'focus_session_page.dart';
 import 'session_history_page.dart';
@@ -27,6 +29,8 @@ class _FocusDashboardPageState extends State<FocusDashboardPage> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               _buildHeader(theme),
+              const SizedBox(height: 18),
+              _buildProductivityInsights(theme),
               const SizedBox(height: 20),
               _buildQuickLaunchCard(theme),
               const SizedBox(height: 28),
@@ -54,16 +58,7 @@ class _FocusDashboardPageState extends State<FocusDashboardPage> {
 
     return Consumer<FocusSessionTracker>(
       builder: (context, tracker, _) {
-        final todaySessions = tracker.sessions.where((s) {
-          return s.startTime.year == now.year &&
-              s.startTime.month == now.month &&
-              s.startTime.day == now.day;
-        }).toList();
-
-        final todayMinutes = todaySessions.fold<int>(
-          0,
-          (sum, s) => sum + s.durationMinutes,
-        );
+        final todayMinutes = tracker.completedFocusMinutesToday;
 
         return Container(
           padding: const EdgeInsets.all(18),
@@ -104,6 +99,13 @@ class _FocusDashboardPageState extends State<FocusDashboardPage> {
                           label: '${tracker.currentStreak} day streak',
                           theme: theme,
                         ),
+                        if (tracker.dailyGoal > 0)
+                          _buildStatChip(
+                            icon: Icons.flag_outlined,
+                            label:
+                                '${(tracker.dailyGoalProgress * 100).round()}% of ${tracker.dailyGoal} min goal',
+                            theme: theme,
+                          ),
                         _buildStatChip(
                           icon: Icons.access_time,
                           label: '$todayMinutes min today',
@@ -125,6 +127,140 @@ class _FocusDashboardPageState extends State<FocusDashboardPage> {
                   size: 32,
                   color: theme.colorScheme.primary,
                 ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildProductivityInsights(ThemeData theme) {
+    return Consumer<FocusSessionTracker>(
+      builder: (context, tracker, _) {
+        final now = DateTime.now();
+        final weekly = tracker.getWeeklyTrend(now: now);
+        final monthly = tracker.getMonthlyTrend(now: now);
+        final buckets = _showMonthlyTrend ? monthly : weekly;
+        final stats = FocusAnalytics.summary(
+          buckets.expand((bucket) => tracker.sessions.where(
+                (session) =>
+                    bucket.contains(session.startTime) &&
+                    session.sessionType == SessionType.focus,
+              )),
+        );
+        final maximum = buckets.fold<int>(
+          0,
+          (value, bucket) => value > bucket.stats.completedFocusMinutes
+              ? value
+              : bucket.stats.completedFocusMinutes,
+        );
+
+        return Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: theme.colorScheme.surface,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(
+              color: theme.colorScheme.outline.withValues(alpha: 0.12),
+            ),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Productivity trends',
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                  SegmentedButton<bool>(
+                    segments: const [
+                      ButtonSegment(value: false, label: Text('Week')),
+                      ButtonSegment(value: true, label: Text('Month')),
+                    ],
+                    selected: {_showMonthlyTrend},
+                    showSelectedIcon: false,
+                    onSelectionChanged: (selection) {
+                      setState(() => _showMonthlyTrend = selection.first);
+                    },
+                  ),
+                ],
+              ),
+              const SizedBox(height: 18),
+              SizedBox(
+                height: 118,
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: buckets.map((bucket) {
+                    final minutes = bucket.stats.completedFocusMinutes;
+                    final barHeight = maximum == 0
+                        ? 3.0
+                        : (minutes / maximum * 72).clamp(3.0, 72.0);
+                    final label = _showMonthlyTrend
+                        ? DateFormat('MMM').format(bucket.start)
+                        : DateFormat('E').format(bucket.start);
+                    return Expanded(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 3),
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.end,
+                          children: [
+                            Text(
+                              '$minutes',
+                              style: theme.textTheme.labelSmall?.copyWith(
+                                color: theme.colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Container(
+                              height: barHeight.toDouble(),
+                              decoration: BoxDecoration(
+                                color: theme.colorScheme.primary.withValues(
+                                  alpha: minutes == 0 ? 0.15 : 0.8,
+                                ),
+                                borderRadius: BorderRadius.circular(5),
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            Text(label, style: theme.textTheme.labelSmall),
+                          ],
+                        ),
+                      ),
+                    );
+                  }).toList(),
+                ),
+              ),
+              const SizedBox(height: 14),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  _InsightPill(
+                    icon: Icons.check_circle_outline,
+                    text: '${stats.completedSessions} completed',
+                    color: theme.colorScheme.primary,
+                  ),
+                  _InsightPill(
+                    icon: Icons.cancel_outlined,
+                    text: '${stats.abandonedSessions} abandoned',
+                    color: theme.colorScheme.error,
+                  ),
+                  _InsightPill(
+                    icon: Icons.percent,
+                    text: '${(stats.completionRate * 100).round()}% completion',
+                    color: theme.colorScheme.tertiary,
+                  ),
+                  _InsightPill(
+                    icon: Icons.local_fire_department_outlined,
+                    text: '${tracker.currentStreak} day streak',
+                    color: theme.colorScheme.secondary,
+                  ),
+                ],
               ),
             ],
           ),
@@ -607,6 +743,46 @@ class _FocusDashboardPageState extends State<FocusDashboardPage> {
     Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) => const FocusSessionPage(),
+      ),
+    );
+  }
+
+  bool _showMonthlyTrend = false;
+}
+
+class _InsightPill extends StatelessWidget {
+  const _InsightPill({
+    required this.icon,
+    required this.text,
+    required this.color,
+  });
+
+  final IconData icon;
+  final String text;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.1),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 15, color: color),
+          const SizedBox(width: 5),
+          Text(
+            text,
+            style: theme.textTheme.labelSmall?.copyWith(
+              color: color,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
       ),
     );
   }

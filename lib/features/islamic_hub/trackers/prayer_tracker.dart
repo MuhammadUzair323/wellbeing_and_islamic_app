@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:wellbeing_and_islamic_app/core/streak_tracker.dart';
 import 'package:wellbeing_and_islamic_app/features/islamic_hub/domain/prayer.dart';
+import 'package:wellbeing_and_islamic_app/core/constants/storage_keys.dart';
 
 /// State manager for the Daily Prayer (Namaz) Tracker.
 ///
@@ -11,9 +12,6 @@ class PrayerTracker extends ChangeNotifier {
   PrayerTracker() : _streakTracker = StreakTracker(habitId: 'prayer_tracker');
 
   final StreakTracker _streakTracker;
-
-  static const String _dayKeyPrefix = 'prayer_day_';
-  static const String _lastActiveDayKey = 'prayer_last_active_day';
 
   /// Order of the flags inside the persisted day string.
   static const List<Prayer> _orderedPrayers = Prayer.values;
@@ -25,43 +23,52 @@ class PrayerTracker extends ChangeNotifier {
   DateTime? _activeDate;
 
   bool _initialized = false;
+  bool _streakLoaded = false;
 
   /// Current completion state for the active date's prayers.
   Map<Prayer, bool> get activeDatePrayers =>
       Map<Prayer, bool>.unmodifiable(_activeDatePrayers);
 
-  /// Active streak: consecutive days (ending at activeDate) with all 5 prayers done.
-  /// Resets to 0 immediately when any prayer is missed.
+  /// Active streak: consecutive days (ending at activeDate) with all obligatory prayers done.
   int get streak => _streakTracker.currentStreak;
 
   /// Whether the streak is in warning state (previous day incomplete).
-  /// User must complete all prayers today to avoid streak reset.
   bool get hasWarning => _streakTracker.isInWarning;
 
-  /// Number of prayers completed so far on the active date.
-  int get completedOnActiveDate => _completedToday;
+  /// Number of obligatory prayers completed so far on the active date.
+  int get completedOnActiveDate => _completedObligatory;
 
-  /// Total number of prayers tracked per day (5).
-  int get totalPrayers => _orderedPrayers.length;
+  /// Total number of obligatory prayers tracked per day (5).
+  int get totalPrayers => _orderedPrayers.where((p) => p.isObligatory).length;
 
-  /// True when every prayer for the active date is checked.
-  bool get allCompletedOnActiveDate => _completedToday == totalPrayers;
+  /// True when every obligatory prayer for the active date is checked.
+  bool get allCompletedOnActiveDate => _completedObligatory == totalPrayers;
 
-  int get _completedToday => _activeDatePrayers.values.where((v) => v).length;
+  int get _completedObligatory => _activeDatePrayers.entries
+      .where((e) => e.key.isObligatory && e.value)
+      .length;
 
   /// Whether [loadForDate] has finished at least once.
   bool get isInitialized => _initialized;
+  DateTime? get activeDate => _activeDate;
 
   /// Loads the state for [date] (auto-resets for that calendar day) and its streak.
   Future<void> loadForDate(DateTime date) async {
+    if (!_streakLoaded) {
+      await _streakTracker.load();
+      _streakLoaded = true;
+    }
     final prefs = await SharedPreferences.getInstance();
     final dateKey = _formatDate(date);
 
-    _activeDatePrayers = _decodeDay(prefs.getString('$_dayKeyPrefix$dateKey'));
-    _activeDate = date;
+    final storedDay = prefs.get('${StorageKeys.prayerDayPrefix}$dateKey');
+    _activeDatePrayers = _decodeDay(storedDay is String ? storedDay : null);
+    _activeDate = DateTime(date.year, date.month, date.day);
 
-    // Update streak tracker based on whether all prayers were completed today
-    final todayComplete = _activeDatePrayers.values.every((v) => v);
+    // Update streak tracker based on whether all obligatory prayers were completed today
+    final todayComplete = _activeDatePrayers.entries
+        .where((e) => e.key.isObligatory)
+        .every((e) => e.value);
     await _streakTracker.setCompleted(date, todayComplete);
 
     _initialized = true;
@@ -75,28 +82,56 @@ class PrayerTracker extends ChangeNotifier {
     }
 
     final prefs = await SharedPreferences.getInstance();
-    final today = _formatDate(DateTime.now());
-
-    // Defensive: if the day rolled over between load and this call, refresh.
-    final storedToday = prefs.getString('$_dayKeyPrefix$today');
-    if (storedToday != _encodeDay(_activeDatePrayers) &&
-        _formatDate(DateTime.now()) != today) {
-      _activeDatePrayers = _decodeDay(storedToday);
-    }
 
     _activeDatePrayers[prayer] = !(_activeDatePrayers[prayer] ?? false);
 
+    final activeDate = _activeDate ?? DateTime.now();
     await prefs.setString(
-        '$_dayKeyPrefix${_formatDate(_activeDate ?? DateTime.now())}',
-        _encodeDay(_activeDatePrayers));
-    await prefs.setString(_lastActiveDayKey, _formatDate(DateTime.now()));
+      '${StorageKeys.prayerDayPrefix}${_formatDate(activeDate)}',
+      _encodeDay(_activeDatePrayers),
+    );
+    await prefs.setString(
+        StorageKeys.prayerLastActiveDay, _formatDate(DateTime.now()));
 
-    // Update streak tracker based on whether all prayers are completed today
-    final todayComplete = _activeDatePrayers.values.every((v) => v);
-    await _streakTracker.setCompleted(
-        _activeDate ?? DateTime.now(), todayComplete);
+    // Update streak tracker based on whether all obligatory prayers are completed today
+    final todayComplete = _activeDatePrayers.entries
+        .where((e) => e.key.isObligatory)
+        .every((e) => e.value);
+    await _streakTracker.setCompleted(activeDate, todayComplete);
 
     notifyListeners();
+  }
+
+  /// Returns the number of obligatory prayers marked complete for each day
+  /// between [start] and [end], inclusive, without changing the active date.
+  Future<Map<DateTime, int>> getObligatoryCompletionsByDate({
+    required DateTime start,
+    required DateTime end,
+  }) async {
+    final first = DateTime(start.year, start.month, start.day);
+    final last = DateTime(end.year, end.month, end.day);
+    if (last.isBefore(first)) {
+      throw ArgumentError('The end date must not be before the start date.');
+    }
+    final dayCount = DateTime.utc(last.year, last.month, last.day)
+        .difference(DateTime.utc(first.year, first.month, first.day))
+        .inDays;
+    if (dayCount > 365) {
+      throw ArgumentError('Prayer analytics ranges cannot exceed 366 days.');
+    }
+
+    final prefs = await SharedPreferences.getInstance();
+    final result = <DateTime, int>{};
+    for (var offset = 0; offset <= dayCount; offset++) {
+      final date = DateTime(first.year, first.month, first.day + offset);
+      final raw =
+          prefs.get('${StorageKeys.prayerDayPrefix}${_formatDate(date)}');
+      final day = _decodeDay(raw is String ? raw : null);
+      result[date] = day.entries
+          .where((entry) => entry.key.isObligatory && entry.value)
+          .length;
+    }
+    return Map.unmodifiable(result);
   }
 
   /// Formats a [DateTime] as yyyy-MM-dd string.
@@ -109,6 +144,7 @@ class PrayerTracker extends ChangeNotifier {
 
   // ---------------------------------------------------------------------------
   // Encoding helpers
+  // ---------------------------------------------------------------------------
   // ---------------------------------------------------------------------------
 
   Map<Prayer, bool> _decodeDay(String? raw) {
