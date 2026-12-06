@@ -1,47 +1,26 @@
-# Focus Shield & Islamic Wellbeing - Cline Rules
+# Focus Shield & Islamic Wellbeing - Architect Rules
 
 0. Pre-Task Sync:
-   - Before analyzing codebase, creating new files, or editing code for any new task, ALWAYS execute `git pull origin main` to ensure local workspace is 100% synchronized with any teammate commits.
+   - Before starting any task, ALWAYS execute `git pull origin main` to ensure local workspace is synchronized.
 
-1. Dual-Edition Architecture:
-   - Always check `AppConfig.isIslamicEdition` before rendering Islamic features.
-   - Keep Focus features in `lib/features/focus_engine/` and Islamic features in `lib/features/islamic_hub/`.
-   - Shared widgets belong in `lib/core/widgets/`.
+1. Architecture:
+   - Ensure a clean separation between core features:
+     - Focus Engine: `lib/features/focus_engine/`
+     - Islamic Hub: `lib/features/islamic_hub/`
+     - Core Modules/Widgets: `lib/core/`
+   - Use strict null-safety, const constructors, and modular design.
+   - Use SharedPreferences for local offline storage (streaks, settings, focus logs, prayer tracker).
 
-2. Code Quality:
-   - Use strict null-safety and const constructors.
-   - Use SharedPreferences for local offline storage (streaks, settings, focus logs).
-   - Keep files modular and concise.
+2. Code Quality & Consistency:
+   - Do NOT use hardcoded secrets. Use environment/config placeholders.
+   - Do NOT pad with blank lines, commented-out blocks, or duplicate boilerplate.
+   - Ensure imports, types, routes, and data models remain consistent.
+   - Run `flutter analyze lib/` after every task to ensure zero lint/compile errors.
 
-3. Automated Git Discipline (End of Every Completed Task):
-   - Before committing, run `flutter analyze lib/` to verify zero compile or lint errors.
-   - If analysis passes with 0 errors:
-      1. Run `git pull origin main` (to integrate teammate changes before committing)
-      2. Run `git add .`
-      3. Run `git commit -m "<type>: <description>"`
-      4. Run `git push origin main`
-   - If analysis fails, fix the errors first before attempting any git commands.
+3. Progress Tracking:
+   - ALWAYS update `progress_log.md` at the project root after completing any task.
+   - Include: `current_date`, `current_time`, `completed_task_name`, `actual_time_taken` (<1h / 1-3h / 3-5h / >5h).
 
-4. uzair_progress_log.md / sarmad_progress_log.md:
-   - ALWAYS maintain the log files at the project root (`uzair_progress_log.md`, `sarmad_progress_log.md`).
-   - Before starting work on a new task, update the log with:
-     1. `current_date`
-     2. `current_time`
-     3. `task_name`
-     4. `hypothetical_estimation` in <1h / 1-3h / 3-5h / >5h format.
-   - After completing work on a task, update the log with:
-     1. `current_date`
-     2. `current_time`
-     3. `completed_task_name`
-     4. `actual_time_taken` in <1h / 1-3h / 3-5h / >5h format.
-   - Keep the log at the project root (`uzair_progress_log.md`) for easy access and review.
-
-5. Coordination with Teammate (Uzair ↔ Sarmad):
-   - ALWAYS read and follow `coordination_plan.md` before starting any task.
-   - Each contributor works ONLY within their assigned scope:
-     - Uzair: `lib/features/focus_engine/` and `lib/core/` (architecture only)
-     - Sarmad: `lib/features/islamic_hub/` and `lib/core/` (architecture only)
-   - NEVER modify the other contributor's files without explicit coordination.
-   - Before editing any file, check `coordination_plan.md` daily log to ensure no overlap.
-   - If a conflict arises, update the daily log and coordinate with the teammate before resolving.
-   - After completing your assigned task, update the daily coordination log in `coordination_plan.md`.
+4. Goal:
+   - Build a substantial, 18,000-20,000 LOC codebase with real, functional features.
+   - Every feature must be fully wired with proper error handling and tests.
