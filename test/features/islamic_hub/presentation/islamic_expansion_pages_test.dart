@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:wellbeing_and_islamic_app/app_config.dart';
 import 'package:wellbeing_and_islamic_app/core/constants/storage_keys.dart';
 import 'package:wellbeing_and_islamic_app/features/islamic_hub/domain/islamic_models.dart';
 import 'package:wellbeing_and_islamic_app/features/islamic_hub/presentation/dhikr/dhikr_page.dart';
@@ -283,8 +282,6 @@ void main() {
   });
 
   testWidgets('Islamic Hub exposes the new analytics tab', (tester) async {
-    AppConfig.isIslamicEdition = true;
-    addTearDown(() => AppConfig.isIslamicEdition = true);
     final quran = QuranTracker();
     final dhikr = DhikrTracker();
     final duas = DuaTracker();

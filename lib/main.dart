@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:wellbeing_and_islamic_app/app_config.dart';
 import 'package:wellbeing_and_islamic_app/core/settings/app_settings_tracker.dart';
 import 'package:wellbeing_and_islamic_app/core/theme/app_theme.dart';
 import 'package:wellbeing_and_islamic_app/features/dashboard/presentation/unified_home_page.dart';
@@ -88,7 +87,7 @@ class _HomeDashboardState extends State<HomeDashboard> {
 
   @override
   Widget build(BuildContext context) {
-    final islamicEdition = AppConfig.isIslamicEdition;
+    final islamicEdition = context.watch<AppSettingsTracker>().isIslamicEdition;
     const focusIndex = 1;
     final islamicIndex = islamicEdition ? 2 : null;
     final wellbeingIndex = islamicEdition ? 3 : 2;

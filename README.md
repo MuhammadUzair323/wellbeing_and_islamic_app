@@ -16,18 +16,28 @@ The app ships with one shared focus/productivity core and an optional Islamic sp
 - When `isIslamicEdition = true`:
   - Everything in Universal Focus Shield
   - 5 daily prayer (Namaz) tracker
-  - Quran streak logging
-  - Authentic Ayah/Hadith reminders
+  - Quran streak logging and reading plans
+  - Dhikr counter, Dua library, fasting and charity logs
+  - Hijri calendar with Islamic event chips
 
 ## How to Toggle Edition
 
-Edit `lib/app_config.dart`:
+The runtime edition is a single source of truth: `AppSettingsTracker`
+(`lib/core/settings/app_settings_tracker.dart`), persisted in
+SharedPreferences and toggled live from **Settings > Islamic Hub**
+(bottom nav > Settings gear).
+
+`AppConfig.defaultIslamicEdition` in `lib/app_config.dart` is only the
+compile-time default used on first launch:
 
 ```dart
 class AppConfig {
-  static bool isIslamicEdition = true; // true = Islamic layer ON, false = OFF
+  static const bool defaultIslamicEdition = true;
 }
 ```
+
+UI code must read the tracker via `context.watch<AppSettingsTracker>()`;
+never read `AppConfig` for runtime behavior.
 
 ## Folder Structure
 
@@ -35,22 +45,26 @@ class AppConfig {
 lib/
   app_config.dart
   core/
+    backup/
     constants/
-    services/
+    settings/
     theme/
     widgets/
   features/
     focus_engine/
+      domain/
       presentation/
+      trackers/
     islamic_hub/
+      domain/
       presentation/
+      trackers/
 android/
   app/
     src/
       main/
         kotlin/com/example/wellbeing_and_islamic_app/
-          AccessibilityShieldService.kt
-          OverlayShieldService.kt
+          MainActivity.kt
 ```
 
 ## UI and Theme

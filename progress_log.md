@@ -1,5 +1,22 @@
 # Progress Log
 
+## 2026-12-17: Lean Baseline Cleanup - Hygiene, Edition Flag Unification, Dead UI/Service Removal, Guardrails
+
+- current_date: 2026-12-17
+- current_time: (session)
+- completed_task_name: Lean baseline cleanup & guardrail setup
+- actual_time_taken: 1-3h
+
+Changes:
+- Deleted root scratch/obsolete files: `just_for_test.txt`, `Repository_Audit_Report.md`, `sarmad progress log.md`, `uzair sarmad side work done.md` (team-era logs; their content is already merged into the codebase and `progress_log.md`).
+- Deleted unwired Kotlin placeholders `AccessibilityShieldService.kt` and `OverlayShieldService.kt` (no MethodChannel, no manifest `<service>`/permission declarations existed, so they were inert).
+- Unified the Islamic-edition flag: `AppConfig.defaultIslamicEdition` is now a compile-time seed only; `AppSettingsTracker` owns the runtime value (persisted + live via `context.watch`). `main.dart` dashboard nav now watches the tracker, so the Settings toggle live shows/hides the Islamic Hub tab.
+- Removed dead UI: `Ayah & Hadith Reminder` feature card (no action) and the placeholder "Cognitive Tools" SnackBar grid from the focus dashboard.
+- Replaced hand-rolled date formatting in `IslamicHubPage` with `intl` `DateFormat('EEE, M/d/yyyy')`.
+- Converted `.clinerules` file to `.clinerules/` directory: `00-architecture-and-quality.md` (amended git-pull rule to skip gracefully when no `origin` remote), `01-privacy-security-and-play.md`, `02-ui-warm-luxury-and-motion.md`; added root `AGENTS.md` (architecture guide + definition of done).
+- Updated tests (`widget_test.dart`, `app_settings_tracker_test.dart`, `islamic_expansion_pages_test.dart`) and README to the new single-source-of-truth edition model.
+- Verified: `flutter analyze` = No issues found; `flutter test` = 94/94 passed.
+
 ## 2026-08-20: Fixed Analyzer Errors, ProviderNotFoundException, and LateInitializationError
 
 - Fixed relative imports in `lib/features/focus_engine/presentation/focus_session_page.dart` (changed `../../` to `../`)

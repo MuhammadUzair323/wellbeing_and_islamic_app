@@ -1,13 +1,11 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:wellbeing_and_islamic_app/app_config.dart';
 import 'package:wellbeing_and_islamic_app/core/constants/storage_keys.dart';
 import 'package:wellbeing_and_islamic_app/core/settings/app_settings_tracker.dart';
 
 void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues({});
-    AppConfig.isIslamicEdition = true;
   });
 
   test('loads persisted appearance and edition preferences', () async {
@@ -27,7 +25,7 @@ void main() {
     expect(tracker.isIslamicEdition, isFalse);
   });
 
-  test('persists new settings and exposes them to app configuration', () async {
+  test('persists new settings and storage keys', () async {
     final tracker = AppSettingsTracker();
     await tracker.initialize();
 

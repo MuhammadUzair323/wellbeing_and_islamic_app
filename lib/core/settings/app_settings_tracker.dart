@@ -10,10 +10,11 @@ enum AppThemePreference { system, light, dark }
 class AppSettingsTracker extends ChangeNotifier {
   AppThemePreference _themePreference = AppThemePreference.dark;
   bool _isInitialized = false;
+  bool _isIslamicEdition = AppConfig.defaultIslamicEdition;
 
   AppThemePreference get themePreference => _themePreference;
   bool get isInitialized => _isInitialized;
-  bool get isIslamicEdition => AppConfig.isIslamicEdition;
+  bool get isIslamicEdition => _isIslamicEdition;
   ThemeMode get themeMode => switch (_themePreference) {
         AppThemePreference.system => ThemeMode.system,
         AppThemePreference.light => ThemeMode.light,
@@ -39,7 +40,7 @@ class AppSettingsTracker extends ChangeNotifier {
       }
     }
     final savedEdition = preferences.get(StorageKeys.isIslamicEdition);
-    if (savedEdition is bool) AppConfig.isIslamicEdition = savedEdition;
+    if (savedEdition is bool) _isIslamicEdition = savedEdition;
     _isInitialized = true;
     notifyListeners();
   }
@@ -63,9 +64,9 @@ class AppSettingsTracker extends ChangeNotifier {
   }
 
   Future<void> setIslamicEdition(bool enabled) async {
-    if (enabled == AppConfig.isIslamicEdition) return;
-    final previous = AppConfig.isIslamicEdition;
-    AppConfig.isIslamicEdition = enabled;
+    if (enabled == _isIslamicEdition) return;
+    final previous = _isIslamicEdition;
+    _isIslamicEdition = enabled;
     try {
       final preferences = await SharedPreferences.getInstance();
       final saved = await preferences.setBool(
@@ -74,7 +75,7 @@ class AppSettingsTracker extends ChangeNotifier {
       );
       if (!saved) throw StateError('The edition preference was not saved.');
     } catch (_) {
-      AppConfig.isIslamicEdition = previous;
+      _isIslamicEdition = previous;
       rethrow;
     }
     notifyListeners();

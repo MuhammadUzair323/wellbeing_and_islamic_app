@@ -36,8 +36,6 @@ class _FocusDashboardPageState extends State<FocusDashboardPage> {
               const SizedBox(height: 28),
               _buildDopamineAcademyCarousel(theme),
               const SizedBox(height: 28),
-              _buildCognitiveToolGrid(theme),
-              const SizedBox(height: 28),
               _buildRecentSessions(theme),
             ],
           ),
@@ -533,123 +531,6 @@ class _FocusDashboardPageState extends State<FocusDashboardPage> {
     );
   }
 
-  Widget _buildCognitiveToolGrid(ThemeData theme) {
-    final tools = [
-      const _Tool(
-        title: 'Distraction Shield',
-        subtitle: 'Block compulsive apps',
-        icon: Icons.security_outlined,
-        color: Color(0xFF0D9488),
-      ),
-      const _Tool(
-        title: 'App Usage Limiter',
-        subtitle: 'Set daily hard caps',
-        icon: Icons.app_blocking_outlined,
-        color: Color(0xFF10B981),
-      ),
-      const _Tool(
-        title: 'Emergency Reset',
-        subtitle: 'Box Breathing (4-4-4-4)',
-        icon: Icons.air_outlined,
-        color: Color(0xFF06B6D4),
-      ),
-    ];
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            Icon(
-              Icons.grid_view_outlined,
-              size: 20,
-              color: theme.colorScheme.primary,
-            ),
-            const SizedBox(width: 8),
-            Text(
-              'Cognitive Tools',
-              style: theme.textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 12),
-        GridView.builder(
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: 2,
-            childAspectRatio: 2.3,
-            crossAxisSpacing: 10,
-            mainAxisSpacing: 10,
-          ),
-          itemCount: tools.length,
-          itemBuilder: (context, index) {
-            final tool = tools[index];
-            return GestureDetector(
-              onTap: () {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text('${tool.title} - Ready in next module'),
-                    behavior: SnackBarBehavior.floating,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                  ),
-                );
-              },
-              child: Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                decoration: BoxDecoration(
-                  color: theme.colorScheme.surface,
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(
-                    color: tool.color.withValues(alpha: 0.25),
-                  ),
-                ),
-                child: Row(
-                  children: [
-                    Icon(tool.icon, color: tool.color, size: 22),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            tool.title,
-                            style: theme.textTheme.labelMedium?.copyWith(
-                              fontWeight: FontWeight.bold,
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          if (tool.subtitle != null)
-                            Text(
-                              tool.subtitle!,
-                              style: theme.textTheme.labelSmall?.copyWith(
-                                color: theme.colorScheme.onSurface.withValues(
-                                  alpha: 0.6,
-                                ),
-                              ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            );
-          },
-        ),
-      ],
-    );
-  }
-
   Widget _buildRecentSessions(ThemeData theme) {
     return Consumer<FocusSessionTracker>(
       builder: (context, tracker, _) {
@@ -800,18 +681,4 @@ class _Technique {
   final String description;
   final String category;
   final IconData icon;
-}
-
-class _Tool {
-  const _Tool({
-    required this.title,
-    this.subtitle,
-    required this.icon,
-    required this.color,
-  });
-
-  final String title;
-  final String? subtitle;
-  final IconData icon;
-  final Color color;
 }

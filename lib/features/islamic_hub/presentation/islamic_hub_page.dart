@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
-import 'package:wellbeing_and_islamic_app/app_config.dart';
 import 'package:wellbeing_and_islamic_app/core/widgets/feature_card.dart';
 import 'package:wellbeing_and_islamic_app/features/islamic_hub/domain/prayer.dart';
 import 'package:wellbeing_and_islamic_app/features/islamic_hub/presentation/dhikr/dhikr_page.dart';
@@ -33,7 +33,6 @@ class _IslamicHubPageState extends State<IslamicHubPage> {
   @override
   void initState() {
     super.initState();
-    assert(AppConfig.isIslamicEdition);
     _loadSelectedDate();
     _startMidnightTimer();
   }
@@ -219,11 +218,6 @@ class _IslamicHubPageState extends State<IslamicHubPage> {
               DefaultTabController.of(context).animateTo(1);
             },
           ),
-          const FeatureCard(
-            icon: Icons.auto_awesome_outlined,
-            title: 'Ayah & Hadith Reminder',
-            subtitle: 'Receive authentic daily spiritual reminders.',
-          ),
           FeatureCard(
             icon: Icons.auto_awesome_outlined,
             title: 'Dhikr & Tasbih Counter',
@@ -356,30 +350,7 @@ class _IslamicHubPageState extends State<IslamicHubPage> {
   }
 
   String _formatDate(DateTime date) {
-    // Use intl if available, otherwise fallback to simple format.
-    // For simplicity, we use a readable format without extra dependency.
-    return '${_getDayName(date.weekday)}, ${date.month}/${date.day}/${date.year}';
-  }
-
-  String _getDayName(int weekday) {
-    switch (weekday) {
-      case DateTime.monday:
-        return 'Mon';
-      case DateTime.tuesday:
-        return 'Tue';
-      case DateTime.wednesday:
-        return 'Wed';
-      case DateTime.thursday:
-        return 'Thu';
-      case DateTime.friday:
-        return 'Fri';
-      case DateTime.saturday:
-        return 'Sat';
-      case DateTime.sunday:
-        return 'Sun';
-      default:
-        return '';
-    }
+    return DateFormat('EEE, M/d/yyyy').format(date);
   }
 
   Widget _buildPrayerSection() {
