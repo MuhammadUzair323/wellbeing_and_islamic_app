@@ -7,6 +7,9 @@ import '../trackers/focus_session_tracker.dart';
 import 'focus_session_page.dart';
 import 'session_history_page.dart';
 
+/// Maximum content width for wide desktop/web screens (editorial canvas).
+const double _kMaxContentWidth = 960.0;
+
 class FocusDashboardPage extends StatefulWidget {
   const FocusDashboardPage({super.key});
 
@@ -23,21 +26,26 @@ class _FocusDashboardPageState extends State<FocusDashboardPage> {
 
     return Scaffold(
       body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _buildHeader(theme),
-              const SizedBox(height: 18),
-              _buildProductivityInsights(theme),
-              const SizedBox(height: 20),
-              _buildQuickLaunchCard(theme),
-              const SizedBox(height: 28),
-              _buildDopamineAcademyCarousel(theme),
-              const SizedBox(height: 28),
-              _buildRecentSessions(theme),
-            ],
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: _kMaxContentWidth),
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _buildHeader(theme),
+                  const SizedBox(height: 18),
+                  _buildProductivityInsights(theme),
+                  const SizedBox(height: 20),
+                  _buildQuickLaunchCard(theme),
+                  const SizedBox(height: 28),
+                  _buildDopamineAcademyCarousel(theme),
+                  const SizedBox(height: 28),
+                  _buildRecentSessions(theme),
+                ],
+              ),
+            ),
           ),
         ),
       ),

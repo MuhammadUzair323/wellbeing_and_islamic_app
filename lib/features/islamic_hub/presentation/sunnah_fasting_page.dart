@@ -83,8 +83,18 @@ class _SunnahFastingPageState extends State<SunnahFastingPage> {
           _buildSummaryCard(),
           Expanded(
             child: fastingLogs.isEmpty
-                ? const Center(
-                    child: Text('No fasting logs yet. Add your first!'))
+                ? SingleChildScrollView(
+                    child: Center(
+                      child: Padding(
+                        padding: const EdgeInsets.all(32),
+                        child: Text(
+                          'No fasting logs yet. Add your first!',
+                          textAlign: TextAlign.center,
+                          style: Theme.of(context).textTheme.bodyMedium,
+                        ),
+                      ),
+                    ),
+                  )
                 : ListView.builder(
                     itemCount: fastingLogs.length,
                     itemBuilder: (context, index) {

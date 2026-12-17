@@ -22,6 +22,8 @@ class StorageKeys {
   static const String isIslamicEdition = 'is_islamic_edition';
   static const String favoriteDuas = 'favorite_duas';
 
+  static const String hasSeenOnboarding = 'has_seen_onboarding';
+
   // Quran Tracker
   static const String quranLogs = 'quran_logs';
   static const String quranDailyTarget = 'quran_daily_target';

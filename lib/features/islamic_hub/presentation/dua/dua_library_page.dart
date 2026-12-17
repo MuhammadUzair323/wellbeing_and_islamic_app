@@ -81,7 +81,9 @@ class _DuaLibraryPageState extends State<DuaLibraryPage> {
                 _DuaLoadNotice(message: tracker.loadError!),
               Expanded(
                 child: filteredDuas.isEmpty
-                    ? _buildEmptyState(context)
+                    ? SingleChildScrollView(
+                        child: _buildEmptyState(context),
+                      )
                     : ListView.builder(
                         padding: const EdgeInsets.all(16),
                         itemCount: filteredDuas.length,

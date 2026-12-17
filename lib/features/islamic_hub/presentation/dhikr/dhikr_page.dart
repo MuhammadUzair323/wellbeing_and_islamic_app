@@ -16,18 +16,25 @@ class DhikrPage extends StatelessWidget {
             return const Center(child: CircularProgressIndicator());
           }
           if (tracker.sessions.isEmpty) {
-            return Column(
-              children: [
-                if (tracker.loadError != null)
-                  _DhikrLoadNotice(message: tracker.loadError!),
-                _DhikrDailyOverview(tracker: tracker),
-                const Expanded(
-                  child: Center(
-                    child:
-                        Text('No Dhikr counters yet. Add one to get started.'),
+            return SingleChildScrollView(
+              child: Column(
+                children: [
+                  if (tracker.loadError != null)
+                    _DhikrLoadNotice(message: tracker.loadError!),
+                  _DhikrDailyOverview(tracker: tracker),
+                  const SizedBox(height: 16),
+                  Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(32),
+                      child: Text(
+                        'No Dhikr counters yet. Add one to get started.',
+                        textAlign: TextAlign.center,
+                        style: Theme.of(context).textTheme.bodyMedium,
+                      ),
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             );
           }
           return Column(

@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:wellbeing_and_islamic_app/core/backup/app_backup_service.dart';
+import 'package:wellbeing_and_islamic_app/core/onboarding/onboarding_page.dart';
 import 'package:wellbeing_and_islamic_app/core/settings/app_settings_tracker.dart';
 
 class AppSettingsPage extends StatefulWidget {
@@ -267,12 +268,33 @@ class _AppSettingsPageState extends State<AppSettingsPage> {
             ),
           ),
           const SizedBox(height: 20),
+          Card(
+            child: ListTile(
+              leading: const Icon(Icons.auto_awesome_outlined),
+              title: const Text('Replay introduction'),
+              subtitle: const Text('Walk through the onboarding steps again.'),
+              onTap: _openReplayOnboarding,
+            ),
+          ),
+          const SizedBox(height: 20),
           Text(
             'Restore replaces local tracker data when selected. Keep a copy '
             'of your current backup before replacing it.',
             style: Theme.of(context).textTheme.bodySmall,
           ),
         ],
+      ),
+    );
+  }
+
+  Future<void> _openReplayOnboarding() async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (context) => OnboardingPage(
+          onCompleted: () {
+            Navigator.of(context).pop();
+          },
+        ),
       ),
     );
   }

@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:wellbeing_and_islamic_app/core/constants/storage_keys.dart';
+import 'package:wellbeing_and_islamic_app/core/onboarding/onboarding_page.dart';
 import 'package:wellbeing_and_islamic_app/core/settings/app_settings_tracker.dart';
 import 'package:wellbeing_and_islamic_app/core/theme/app_theme.dart';
 import 'package:wellbeing_and_islamic_app/features/dashboard/presentation/unified_home_page.dart';
@@ -50,10 +53,60 @@ class WellbeingApp extends StatelessWidget {
           theme: AppTheme.lightTheme,
           darkTheme: AppTheme.darkTheme,
           themeMode: settings.themeMode,
-          home: const HomeDashboard(),
+          home: const RootEntry(),
         ),
       ),
     );
+  }
+}
+
+/// Decides between the first-run onboarding flow and the main dashboard,
+/// persisting the choice via SharedPreferences (StorageKeys.hasSeenOnboarding).
+class RootEntry extends StatefulWidget {
+  const RootEntry({super.key});
+
+  @override
+  State<RootEntry> createState() => _RootEntryState();
+}
+
+class _RootEntryState extends State<RootEntry> {
+  bool _decided = false;
+  bool _showOnboarding = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _checkOnboarding();
+  }
+
+  Future<void> _checkOnboarding() async {
+    final prefs = await SharedPreferences.getInstance();
+    final seen = prefs.getBool(StorageKeys.hasSeenOnboarding) ?? false;
+    if (!mounted) return;
+    setState(() {
+      _showOnboarding = !seen;
+      _decided = true;
+    });
+  }
+
+  void _completeOnboarding() {
+    SharedPreferences.getInstance().then(
+      (prefs) => prefs.setBool(StorageKeys.hasSeenOnboarding, true),
+    );
+    setState(() => _showOnboarding = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!_decided) {
+      return const Scaffold(
+        body: Center(child: CircularProgressIndicator()),
+      );
+    }
+    if (_showOnboarding) {
+      return OnboardingPage(onCompleted: _completeOnboarding);
+    }
+    return const HomeDashboard();
   }
 }
 

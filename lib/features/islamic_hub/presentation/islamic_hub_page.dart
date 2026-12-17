@@ -16,6 +16,9 @@ import 'package:wellbeing_and_islamic_app/features/islamic_hub/presentation/widg
 import 'package:wellbeing_and_islamic_app/features/islamic_hub/trackers/prayer_tracker.dart';
 import 'package:wellbeing_and_islamic_app/features/islamic_hub/utils/islamic_calendar.dart';
 
+/// Maximum content width for wide desktop/web screens (editorial canvas).
+const double _kMaxContentWidth = 960.0;
+
 class IslamicHubPage extends StatefulWidget {
   const IslamicHubPage({super.key});
 
@@ -134,62 +137,67 @@ class _IslamicHubPageState extends State<IslamicHubPage> {
     return DefaultTabController(
       length: 8,
       child: SafeArea(
-        child: Column(
-          children: [
-            // Custom App Bar with Title and TabBar
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-              child: Row(
-                children: [
-                  Text(
-                    'Islamic Hub',
-                    style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                          fontWeight: FontWeight.bold,
-                        ),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: _kMaxContentWidth),
+            child: Column(
+              children: [
+                // Custom App Bar with Title and TabBar
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+                  child: Row(
+                    children: [
+                      Text(
+                        'Islamic Hub',
+                        style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                              fontWeight: FontWeight.bold,
+                            ),
+                      ),
+                      const Spacer(),
+                      _buildDateSelector(context),
+                    ],
                   ),
-                  const Spacer(),
-                  _buildDateSelector(context),
-                ],
-              ),
-            ),
-            _buildIslamicCalendarInfo(context),
-            const SizedBox(height: 8),
-            TabBar(
-              isScrollable: true,
-              tabAlignment: TabAlignment.start,
-              labelColor: Theme.of(context).colorScheme.primary,
-              unselectedLabelColor: Theme.of(context)
-                  .colorScheme
-                  .onSurface
-                  .withValues(alpha: 0.6),
-              indicatorColor: Theme.of(context).colorScheme.primary,
-              tabs: const [
-                Tab(text: 'Prayers'),
-                Tab(text: 'Quran'),
-                Tab(text: 'Dhikr'),
-                Tab(text: 'Duas'),
-                Tab(text: 'Fasting'),
-                Tab(text: 'Charity'),
-                Tab(text: 'Consistency'),
-                Tab(text: 'Insights'),
+                ),
+                _buildIslamicCalendarInfo(context),
+                const SizedBox(height: 8),
+                TabBar(
+                  isScrollable: true,
+                  tabAlignment: TabAlignment.start,
+                  labelColor: Theme.of(context).colorScheme.primary,
+                  unselectedLabelColor: Theme.of(context)
+                      .colorScheme
+                      .onSurface
+                      .withValues(alpha: 0.6),
+                  indicatorColor: Theme.of(context).colorScheme.primary,
+                  tabs: const [
+                    Tab(text: 'Prayers'),
+                    Tab(text: 'Quran'),
+                    Tab(text: 'Dhikr'),
+                    Tab(text: 'Duas'),
+                    Tab(text: 'Fasting'),
+                    Tab(text: 'Charity'),
+                    Tab(text: 'Consistency'),
+                    Tab(text: 'Insights'),
+                  ],
+                ),
+                const Divider(height: 1),
+                Expanded(
+                  child: TabBarView(
+                    children: [
+                      _buildPrayersTab(),
+                      const QuranPage(),
+                      const DhikrPage(),
+                      const DuaLibraryPage(),
+                      const SunnahFastingPage(),
+                      const SadaqahPage(),
+                      const IslamicConsistencyPage(),
+                      const IslamicAnalyticsPage(),
+                    ],
+                  ),
+                ),
               ],
             ),
-            const Divider(height: 1),
-            Expanded(
-              child: TabBarView(
-                children: [
-                  _buildPrayersTab(),
-                  const QuranPage(),
-                  const DhikrPage(),
-                  const DuaLibraryPage(),
-                  const SunnahFastingPage(),
-                  const SadaqahPage(),
-                  const IslamicConsistencyPage(),
-                  const IslamicAnalyticsPage(),
-                ],
-              ),
-            ),
-          ],
+          ),
         ),
       ),
     );

@@ -3,6 +3,9 @@ import 'mood_journal_page.dart';
 import 'routine_page.dart';
 import 'screen_time_page.dart';
 
+/// Maximum content width for wide desktop/web screens (editorial canvas).
+const double _kMaxContentWidth = 960.0;
+
 class WellbeingDashboardPage extends StatelessWidget {
   const WellbeingDashboardPage({super.key});
 
@@ -24,12 +27,17 @@ class WellbeingDashboardPage extends StatelessWidget {
             ],
           ),
         ),
-        body: const TabBarView(
-          children: [
-            MoodJournalPage(),
-            RoutinePage(),
-            ScreenTimePage(),
-          ],
+        body: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: _kMaxContentWidth),
+            child: const TabBarView(
+              children: [
+                MoodJournalPage(),
+                RoutinePage(),
+                ScreenTimePage(),
+              ],
+            ),
+          ),
         ),
       ),
     );

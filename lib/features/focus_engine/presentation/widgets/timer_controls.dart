@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:wellbeing_and_islamic_app/core/widgets/tactile_tilt_card.dart';
 
 /// Timer state enum.
 enum TimerState {
@@ -38,12 +39,15 @@ class TimerControls extends StatelessWidget {
       children: [
         // Cancel/Reset button
         if (state != TimerState.idle && state != TimerState.completed)
-          _ControlButton(
-            icon: Icons.close_rounded,
-            label: 'Cancel',
-            color: theme.colorScheme.error,
-            onPressed: onCancel,
-            isSecondary: true,
+          TactileTiltCard(
+            maxTilt: 0.03,
+            child: _ControlButton(
+              icon: Icons.close_rounded,
+              label: 'Cancel',
+              color: theme.colorScheme.error,
+              onPressed: onCancel,
+              isSecondary: true,
+            ),
           ),
         if (state == TimerState.idle || state == TimerState.completed)
           const SizedBox(width: 56), // Placeholder for alignment
@@ -51,32 +55,41 @@ class TimerControls extends StatelessWidget {
         const SizedBox(width: 16),
 
         // Main action button (Start/Pause/Resume)
-        _ControlButton(
-          icon: _mainIcon,
-          label: _mainLabel,
-          color: _mainColor,
-          onPressed: _mainAction,
-          isLoading: isLoading,
+        TactileTiltCard(
+          maxTilt: 0.03,
+          child: _ControlButton(
+            icon: _mainIcon,
+            label: _mainLabel,
+            color: _mainColor,
+            onPressed: _mainAction,
+            isLoading: isLoading,
+          ),
         ),
 
         const SizedBox(width: 16),
 
         // Secondary button (Pause when running, hidden otherwise)
         if (state == TimerState.running)
-          _ControlButton(
-            icon: Icons.pause_rounded,
-            label: 'Pause',
-            color: theme.colorScheme.secondary,
-            onPressed: onPause,
-            isSecondary: true,
+          TactileTiltCard(
+            maxTilt: 0.03,
+            child: _ControlButton(
+              icon: Icons.pause_rounded,
+              label: 'Pause',
+              color: theme.colorScheme.secondary,
+              onPressed: onPause,
+              isSecondary: true,
+            ),
           )
         else if (state == TimerState.paused)
-          _ControlButton(
-            icon: Icons.refresh_rounded,
-            label: 'Reset',
-            color: theme.colorScheme.outline,
-            onPressed: onCancel,
-            isSecondary: true,
+          TactileTiltCard(
+            maxTilt: 0.03,
+            child: _ControlButton(
+              icon: Icons.refresh_rounded,
+              label: 'Reset',
+              color: theme.colorScheme.outline,
+              onPressed: onCancel,
+              isSecondary: true,
+            ),
           )
         else
           const SizedBox(width: 56), // Placeholder for alignment

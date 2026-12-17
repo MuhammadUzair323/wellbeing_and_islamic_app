@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:wellbeing_and_islamic_app/core/widgets/tactile_tilt_card.dart';
 import 'package:wellbeing_and_islamic_app/features/focus_engine/trackers/focus_session_tracker.dart';
 import 'package:wellbeing_and_islamic_app/features/islamic_hub/domain/prayer.dart';
 import 'package:wellbeing_and_islamic_app/features/islamic_hub/trackers/charity_tracker.dart';
@@ -9,6 +10,9 @@ import 'package:wellbeing_and_islamic_app/features/islamic_hub/trackers/quran_tr
 import 'package:wellbeing_and_islamic_app/features/wellbeing/trackers/mood_tracker.dart';
 import 'package:wellbeing_and_islamic_app/features/wellbeing/trackers/routine_tracker.dart';
 import 'package:wellbeing_and_islamic_app/features/wellbeing/trackers/screen_time_tracker.dart';
+
+/// Maximum content width for wide desktop/web screens (editorial canvas).
+const double _kMaxContentWidth = 960.0;
 
 class UnifiedHomePage extends StatelessWidget {
   const UnifiedHomePage({
@@ -162,66 +166,77 @@ class UnifiedHomePage extends StatelessWidget {
             ),
         ],
       ),
-      body: CustomScrollView(
-        slivers: [
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    _dateLabel(today),
-                    style: Theme.of(context).textTheme.titleMedium,
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: _kMaxContentWidth),
+          child: CustomScrollView(
+            slivers: [
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        _dateLabel(today),
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        'Build a day that supports you.',
+                        style: Theme.of(context)
+                            .textTheme
+                            .headlineSmall
+                            ?.copyWith(
+                              fontWeight: FontWeight.w700,
+                            ),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        'Small check-ins are information, not a score. '
+                        'Choose the next helpful step for you.',
+                        style: Theme.of(context).textTheme.bodyMedium,
+                      ),
+                    ],
                   ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'Build a day that supports you.',
-                    style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                          fontWeight: FontWeight.w700,
-                        ),
+                ),
+              ),
+              SliverPadding(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                sliver: SliverGrid(
+                  delegate: SliverChildBuilderDelegate(
+                    (context, index) =>
+                        TactileTiltCard(child: _MetricCard(metric: metrics[index])),
+                    childCount: metrics.length,
                   ),
-                  const SizedBox(height: 6),
-                  Text(
-                    'Small check-ins are information, not a score. '
-                    'Choose the next helpful step for you.',
-                    style: Theme.of(context).textTheme.bodyMedium,
+                  gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+                    maxCrossAxisExtent: 320,
+                    mainAxisExtent: 164,
+                    crossAxisSpacing: 8,
+                    mainAxisSpacing: 8,
                   ),
-                ],
+                ),
               ),
-            ),
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(16, 22, 16, 28),
+                sliver: SliverToBoxAdapter(
+                  child: TactileTiltCard(
+                    child: _NextStepCard(
+                      focusInitialized: focus.isInitialized,
+                      moodCheckedIn: moodEntry != null,
+                      habitsRemaining:
+                          totalHabits == 0 ? 0 : totalHabits - completedHabits,
+                      onOpenFocus: onOpenFocus,
+                      onOpenWellbeing: onOpenWellbeing,
+                      onOpenIslamic: onOpenIslamic,
+                      islamicEdition: onOpenIslamic != null,
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ),
-          SliverPadding(
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            sliver: SliverGrid(
-              delegate: SliverChildBuilderDelegate(
-                (context, index) => _MetricCard(metric: metrics[index]),
-                childCount: metrics.length,
-              ),
-              gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-                maxCrossAxisExtent: 320,
-                mainAxisExtent: 164,
-                crossAxisSpacing: 8,
-                mainAxisSpacing: 8,
-              ),
-            ),
-          ),
-          SliverPadding(
-            padding: const EdgeInsets.fromLTRB(16, 22, 16, 28),
-            sliver: SliverToBoxAdapter(
-              child: _NextStepCard(
-                focusInitialized: focus.isInitialized,
-                moodCheckedIn: moodEntry != null,
-                habitsRemaining:
-                    totalHabits == 0 ? 0 : totalHabits - completedHabits,
-                onOpenFocus: onOpenFocus,
-                onOpenWellbeing: onOpenWellbeing,
-                onOpenIslamic: onOpenIslamic,
-                islamicEdition: onOpenIslamic != null,
-              ),
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }

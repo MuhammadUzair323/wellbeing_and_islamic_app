@@ -1,5 +1,55 @@
 # Progress Log
 
+## 2026-12-17: Polish Pass — Layout Overflow Fixes, Responsive Framing, Onboarding Flow, 3D Tactile Depth
+
+- current_date: 2026-12-17
+- current_time: (session)
+- completed_task_name: Visual polish pass — overflow fixes, responsive canvas, onboarding, tactile 3D depth
+- actual_time_taken: 1-3h
+
+Changes:
+1. **Layout Overflow Fixes**: Wrapped all empty states in `SingleChildScrollView` to prevent `RenderFlex` overflow on narrow and wide viewports:
+   - `SadaqahPage` → `_EmptyState`
+   - `DhikrPage` → empty counter state
+   - `SunnahFastingPage` → empty log state
+   - `DuaLibraryPage` → `_buildEmptyState`
+
+2. **Responsive Framing & Editorial Canvas**: Added `Center` + `ConstrainedBox(maxWidth: 960)` to `UnifiedHomePage`, `IslamicHubPage`, `FocusDashboardPage`, and `WellbeingDashboardPage` so wide desktop/web screens display a centered editorial canvas instead of stretched utility cards.
+
+3. **Minimal Editorial Logo (`AppEmblem`)**: Created `lib/core/widgets/app_emblem.dart` — a `CustomPainter`-based minimalist sun/moon geometric emblem using warm-luxury teal + brass palette. No neon, no gloss.
+
+4. **Skippable First-Time Onboarding Flow (`OnboardingPage`)**: Created `lib/core/onboarding/onboarding_page.dart` with a 3-step `PageView`:
+   - Step 1: Calm focus & daily rhythm
+   - Step 2: Strictly local-only privacy (zero accounts, zero cloud, zero PII)
+   - Step 3: Edition choice (Islamic Hub on/off, wired directly to `AppSettingsTracker.setIslamicEdition`)
+   - Persisted via `SharedPreferences` (`StorageKeys.hasSeenOnboarding`), shown on first launch only.
+   - Replay option added to `AppSettingsPage`.
+   - `main.dart` now uses a `RootEntry` widget that decides between onboarding and dashboard.
+
+5. **Tactile 3D Depth Widget (`TactileTiltCard`)**: Created `lib/core/widgets/tactile_tilt_card.dart` — a reusable `Matrix4` perspective transform responding to `MouseRegion` hover with `RepaintBoundary` and `MediaQuery.disableAnimations` respect. Applied to:
+   - `UnifiedHomePage` metric cards and next-step card
+   - `CircularTimer` (depth-shaded alive focus centerpiece)
+   - `TimerControls` (all primary control buttons)
+
+6. **Tests Updated**: `widget_test.dart` now sets `hasSeenOnboarding: true` for dashboard tests, adds onboarding-first-launch test, and adds charity empty-state overflow test. All 96 tests pass.
+
+7. **Verification**: `flutter analyze` = No issues found; `flutter test` = 96/96 passed; `flutter build web --release` = √ Built.
+
+
+- current_date: 2026-12-17
+- current_time: 14:00
+- completed_task_name: Warm-luxury editorial theme overhaul (`app_theme.dart` with Linen/Ink/Charcoal/Teal/Brass token scales, Georgia/Inter typography, and `AppMotion` utilities)
+- actual_time_taken: 1-3h
+
+Summary:
+- Fully overhauled `lib/core/theme/app_theme.dart` implementing the warm-luxury editorial theme guidelines (`02-ui-warm-luxury-and-motion.md`).
+- Established comprehensive light and dark theme token scales (`_linen50` through `_linen300`, `_charcoal950` through `_charcoal700`, deep teal focus accents, refined brass Islamic accents, and warm near-black ink text layers).
+- Implemented editorial typography splitting between Georgia (serif) for display/headlines and Inter (sans) for body/labels/titles.
+- Added tactile elevation scale (0, 1, 3, 8, 16) and disabled Material 3 default surface tint for clean surfaces.
+- Created `AppMotion` utility class with standard durations (`fast`, `standard`, `moderate`, `slow`), easing curves (`standardEase`, `entrance`), and reduced-motion respect (`MediaQuery.disableAnimations`).
+- Verified zero linter/analyzer errors (`flutter analyze`) and 100% test suite passing (94/94 tests passed).
+
+
 ## 2026-12-17: Lean Baseline Cleanup - Hygiene, Edition Flag Unification, Dead UI/Service Removal, Guardrails
 
 - current_date: 2026-12-17

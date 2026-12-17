@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:wellbeing_and_islamic_app/core/widgets/tactile_tilt_card.dart';
 
-/// A circular countdown timer with smooth progress animation.
+/// A circular countdown timer with smooth progress animation and tactile depth.
 class CircularTimer extends StatefulWidget {
   const CircularTimer({
     super.key,
@@ -76,69 +77,85 @@ class _CircularTimerState extends State<CircularTimer>
         ? '${minutes.toString().padLeft(2, '0')}:${seconds.toString().padLeft(2, '0')}'
         : '${minutes.toString().padLeft(2, '0')} min';
 
-    return AnimatedBuilder(
-      animation: _progressAnimation,
-      builder: (context, child) {
-        return SizedBox(
-          width: widget.size,
-          height: widget.size,
-          child: Stack(
-            alignment: Alignment.center,
-            children: [
-              // Background circle
-              SizedBox(
-                width: widget.size,
-                height: widget.size,
-                child: CircularProgressIndicator(
-                  value: 1.0,
-                  strokeWidth: widget.strokeWidth,
-                  backgroundColor: theme.colorScheme.surface,
-                  valueColor: AlwaysStoppedAnimation<Color>(
-                    theme.colorScheme.primary.withValues(alpha: 0.15),
+    return RepaintBoundary(
+      child: TactileTiltCard(
+        maxTilt: 0.04,
+        child: AnimatedBuilder(
+          animation: _progressAnimation,
+          builder: (context, child) {
+            return Container(
+              width: widget.size,
+              height: widget.size,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                boxShadow: [
+                  BoxShadow(
+                    color: theme.colorScheme.primary.withValues(alpha: 0.15),
+                    blurRadius: 24,
+                    spreadRadius: -4,
+                    offset: const Offset(0, 8),
                   ),
-                ),
-              ),
-              // Progress circle
-              SizedBox(
-                width: widget.size,
-                height: widget.size,
-                child: CircularProgressIndicator(
-                  value: _progressAnimation.value,
-                  strokeWidth: widget.strokeWidth,
-                  backgroundColor: Colors.transparent,
-                  valueColor: AlwaysStoppedAnimation<Color>(
-                    theme.colorScheme.primary,
-                  ),
-                  strokeCap: StrokeCap.round,
-                ),
-              ),
-              // Time text
-              Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    timeString,
-                    style: TextStyle(
-                      fontSize: widget.size * 0.22,
-                      fontWeight: FontWeight.w700,
-                      fontFamily: 'monospace',
-                      color: theme.colorScheme.onSurface,
-                    ),
-                  ),
-                  if (!widget.showSeconds && widget.totalSeconds > 60)
-                    Text(
-                      'Focus Session',
-                      style: TextStyle(
-                        fontSize: widget.size * 0.08,
-                        color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
-                      ),
-                    ),
                 ],
               ),
-            ],
-          ),
-        );
-      },
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  // Background circle
+                  SizedBox(
+                    width: widget.size,
+                    height: widget.size,
+                    child: CircularProgressIndicator(
+                      value: 1.0,
+                      strokeWidth: widget.strokeWidth,
+                      backgroundColor: theme.colorScheme.surface,
+                      valueColor: AlwaysStoppedAnimation<Color>(
+                        theme.colorScheme.primary.withValues(alpha: 0.15),
+                      ),
+                    ),
+                  ),
+                  // Progress circle
+                  SizedBox(
+                    width: widget.size,
+                    height: widget.size,
+                    child: CircularProgressIndicator(
+                      value: _progressAnimation.value,
+                      strokeWidth: widget.strokeWidth,
+                      backgroundColor: Colors.transparent,
+                      valueColor: AlwaysStoppedAnimation<Color>(
+                        theme.colorScheme.primary,
+                      ),
+                      strokeCap: StrokeCap.round,
+                    ),
+                  ),
+                  // Time text
+                  Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        timeString,
+                        style: TextStyle(
+                          fontSize: widget.size * 0.22,
+                          fontWeight: FontWeight.w700,
+                          fontFamily: 'monospace',
+                          color: theme.colorScheme.onSurface,
+                        ),
+                      ),
+                      if (!widget.showSeconds && widget.totalSeconds > 60)
+                        Text(
+                          'Focus Session',
+                          style: TextStyle(
+                            fontSize: widget.size * 0.08,
+                            color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
+                          ),
+                        ),
+                    ],
+                  ),
+                ],
+              ),
+            );
+          },
+        ),
+      ),
     );
   }
 }

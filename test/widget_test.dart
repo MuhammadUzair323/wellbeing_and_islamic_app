@@ -8,7 +8,10 @@ void main() {
   group('Dual edition navigation', () {
     testWidgets('shows both tabs in Islamic edition', (tester) async {
       SharedPreferences.setMockInitialValues(
-        {StorageKeys.isIslamicEdition: true},
+        {
+          StorageKeys.isIslamicEdition: true,
+          StorageKeys.hasSeenOnboarding: true,
+        },
       );
 
       await tester.pumpWidget(const WellbeingApp());
@@ -25,7 +28,10 @@ void main() {
 
     testWidgets('hides Islamic tab in universal edition', (tester) async {
       SharedPreferences.setMockInitialValues(
-        {StorageKeys.isIslamicEdition: false},
+        {
+          StorageKeys.isIslamicEdition: false,
+          StorageKeys.hasSeenOnboarding: true,
+        },
       );
 
       await tester.pumpWidget(const WellbeingApp());
@@ -34,6 +40,54 @@ void main() {
       expect(find.byType(BottomNavigationBar), findsOneWidget);
       expect(find.text('Focus Engine'), findsAtLeastNWidgets(1));
       expect(find.text('Islamic Hub'), findsNothing);
+    });
+
+    testWidgets('shows onboarding on first launch', (tester) async {
+      SharedPreferences.setMockInitialValues(
+        {
+          StorageKeys.isIslamicEdition: true,
+          StorageKeys.hasSeenOnboarding: false,
+        },
+      );
+
+      await tester.pumpWidget(const WellbeingApp());
+      await tester.pumpAndSettle();
+
+      // The onboarding flow should be visible on first launch
+      expect(find.text('Skip'), findsOneWidget);
+      expect(find.text('Continue'), findsOneWidget);
+
+      // Tap Skip to bypass onboarding
+      await tester.tap(find.text('Skip'));
+      await tester.pumpAndSettle();
+
+      // After skipping onboarding, the dashboard should be visible
+      expect(find.text('Build a day that supports you.'), findsOneWidget);
+    });
+
+    testWidgets('charity empty state renders without overflow', (tester) async {
+      SharedPreferences.setMockInitialValues(
+        {
+          StorageKeys.isIslamicEdition: true,
+          StorageKeys.hasSeenOnboarding: true,
+        },
+      );
+
+      await tester.pumpWidget(const WellbeingApp());
+      await tester.pumpAndSettle();
+
+      // Navigate to Islamic Hub
+      await tester.tap(find.text('Islamic Hub').last);
+      await tester.pumpAndSettle();
+
+      // Navigate to Charity tab
+      await tester.tap(find.text('Charity'));
+      await tester.pumpAndSettle();
+
+      // The empty state should render without overflow
+      expect(find.text('No charity entries yet'), findsOneWidget);
+      expect(find.text('Record a gift to keep a private giving history.'),
+          findsOneWidget);
     });
   });
 }
